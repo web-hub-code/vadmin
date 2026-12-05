@@ -638,6 +638,8 @@
 
     let allAdminUsersCache = [];
     let userCache = {};
+    let pendingAdminDeposits = [];
+    let pendingAdminWithdrawals = [];
     let activeNodesMap = {};
     let sessionWatchInterval = null;
     let streamsInitialized = false;
@@ -940,6 +942,72 @@
       });
     };
 
+
+    // Enrich pending transaction cards from existing users/{uid} documents only.
+    function adminTransactionUserCard(userId, fallbackUsername) {
+      const u = userCache[userId] || {};
+      const show = v => v !== undefined && v !== null && String(v).trim() !== "" ? String(v) : "Not provided";
+      const username = u.username || fallbackUsername || userId || "Unknown user";
+      return `<div style="margin-top:8px;padding:9px;background:rgba(14,165,233,.08);border:1px solid rgba(56,189,248,.18);border-radius:9px;line-height:1.65;">
+        <b style="color:#7dd3fc;">User details</b><br>
+        Username: ${escapeHtml(username)}<br>
+        UID: ${escapeHtml(show(userId))}<br>
+        Email: ${escapeHtml(show(u.email))}<br>
+        Phone: ${escapeHtml(show(u.phone || u.phoneNumber || u.mobile || u.mobileNumber))}<br>
+        Wallet: Rs. ${escapeHtml(Number(u.balance || 0).toLocaleString())} | Cash: Rs. ${escapeHtml(Number(u.withdrawableBalance || 0).toLocaleString())} | Bonus: Rs. ${escapeHtml(Number(u.bonusBalance || 0).toLocaleString())}<br>
+        Account: ${u.isBlocked ? '<b style="color:#f87171;">Blocked</b>' : '<b style="color:#34d399;">Active</b>'}
+      </div>`;
+    }
+    function adminTransactionDate(value) {
+      try {
+        const date = value && typeof value.toDate === "function" ? value.toDate() : (value ? new Date(value) : null);
+        return date && !isNaN(date.getTime()) ? date.toLocaleString() : "Time unavailable";
+      } catch (_) { return "Time unavailable"; }
+    }
+    function renderAdminPendingDeposits() {
+      const target = document.getElementById("adminPendingDepositsTrack");
+      if (!target) return;
+      let html = "";
+      pendingAdminDeposits.forEach(item => {
+        const d = item.data || {}, amt = Number(d.amount || 0);
+        html += `<div style="background:rgba(255,255,255,0.04);padding:10px;border-radius:10px;border-left:3px solid #f59e0b;">
+          <b>Deposit: Rs. ${escapeHtml(amt)} (${escapeHtml(d.gatewayChannel || "Gateway")})</b><br>
+          <span style="font-size:11px;color:#fde047;">Transaction ID: ${escapeHtml(d.transactionId || "N/A")}</span><br>
+          <span style="font-size:11px;color:#94a3b8;">Requested: ${escapeHtml(adminTransactionDate(d.timestamp))}</span>
+          ${adminTransactionUserCard(d.userId, d.username)}
+          <div style="display:flex;gap:6px;margin-top:8px;">
+            <button class="btn-primary btn-green" onclick="approveDepositReq('${escapeHtml(item.id)}','${escapeHtml(d.userId)}',${amt})" style="padding:5px 10px;">Approve</button>
+            <button class="btn-primary btn-red" onclick="rejectTransactionReq('deposits','${escapeHtml(item.id)}')" style="padding:5px 10px;">Reject</button>
+          </div>
+        </div>`;
+      });
+      target.innerHTML = html || "<p style='color:#94a3b8;'>No pending deposits.</p>";
+    }
+    function renderAdminPendingWithdrawals() {
+      const target = document.getElementById("adminPendingWithdrawalsTrack");
+      if (!target) return;
+      let html = "", pendingSum = 0;
+      pendingAdminWithdrawals.forEach(item => {
+        const w = item.data || {}, amt = Number(w.amount || 0);
+        pendingSum += amt;
+        const net = w.netPayout !== undefined ? Number(w.netPayout) : amt;
+        html += `<div style="background:rgba(255,255,255,0.04);padding:10px;border-radius:10px;border-left:3px solid #ef4444;">
+          <b>Withdraw: Rs. ${escapeHtml(amt)} | Net payout: Rs. ${escapeHtml(net.toFixed(2))}</b><br>
+          <span style="font-size:11px;color:#38bdf8;">Method: ${escapeHtml(w.method || "N/A")} — ${escapeHtml(w.title || "N/A")}</span><br>
+          <span style="font-size:11px;color:#fde68a;">Account / Number: ${escapeHtml(w.targetNo || "Not provided")}</span><br>
+          <span style="font-size:11px;color:#94a3b8;">Tax: ${escapeHtml(w.taxPercent ?? 0)}% | Requested: ${escapeHtml(adminTransactionDate(w.timestamp))}</span>
+          ${adminTransactionUserCard(w.userId, w.username)}
+          <div style="display:flex;gap:6px;margin-top:8px;">
+            <button class="btn-primary" onclick="approveWithdrawReq('${escapeHtml(item.id)}')" style="padding:5px 10px;">Mark Paid</button>
+            <button class="btn-primary btn-red" onclick="rejectWithdrawReq('${escapeHtml(item.id)}','${escapeHtml(w.userId)}',${amt})" style="padding:5px 10px;">Reject &amp; Refund</button>
+          </div>
+        </div>`;
+      });
+      target.innerHTML = html || "<p style='color:#94a3b8;'>No pending withdrawals.</p>";
+      const repPend = document.getElementById("repPendingWithdrawals");
+      if (repPend) repPend.innerText = "Rs. " + pendingSum.toLocaleString();
+    }
+
     function initAdminStreams() {
       if (streamsInitialized) return;
       streamsInitialized = true;
@@ -971,6 +1039,8 @@
             userCache[doc.id] = doc.data();
           });
           renderAdminUsersFiltered();
+          renderAdminPendingDeposits();
+          renderAdminPendingWithdrawals();
           document.getElementById("repMAU").innerText = snap.size;
           document.getElementById("repDAU").innerText = Math.max(1, Math.floor(snap.size * 0.6));
         }, err => console.error("Users listener:", err))
@@ -978,44 +1048,17 @@
 
       unsubscribers.push(
         db.collection("deposits").where("status", "==", "pending").onSnapshot(snap => {
-          let html = "";
-          snap.forEach(doc => {
-            const d = doc.data();
-            const amt = Number(d.amount || 0);
-            html += `<div style="background:rgba(255,255,255,0.04); padding:10px; border-radius:10px; border-left:3px solid #f59e0b;">
-              <b>Rs. ${escapeHtml(amt)} (${escapeHtml(d.gatewayChannel || "Gateway")})</b> — ${escapeHtml(d.username || d.userId || "")}<br>
-              <span style="font-size:11px; color:#fde047;">TID: ${escapeHtml(d.transactionId || "N/A")}</span>
-              <div style="display:flex; gap:6px; margin-top:6px;">
-                <button class="btn-primary btn-green" onclick="approveDepositReq('${escapeHtml(doc.id)}', '${escapeHtml(d.userId)}', ${amt})" style="padding:5px 10px;">Approve</button>
-                <button class="btn-primary btn-red" onclick="rejectTransactionReq('deposits', '${escapeHtml(doc.id)}')" style="padding:5px 10px;">Reject</button>
-              </div>
-            </div>`;
-          });
-          document.getElementById("adminPendingDepositsTrack").innerHTML = html || "<p style='color:#94a3b8;'>No pending deposits.</p>";
+          pendingAdminDeposits = [];
+          snap.forEach(doc => pendingAdminDeposits.push({ id: doc.id, data: doc.data() }));
+          renderAdminPendingDeposits();
         }, err => console.error("Deposits listener:", err))
       );
 
       unsubscribers.push(
         db.collection("withdrawals").where("status", "==", "pending").onSnapshot(snap => {
-          let html = "";
-          let pendingSum = 0;
-          snap.forEach(doc => {
-            const w = doc.data();
-            const amt = Number(w.amount || 0);
-            pendingSum += amt;
-            const net = w.netPayout !== undefined ? Number(w.netPayout) : amt;
-            html += `<div style="background:rgba(255,255,255,0.04); padding:10px; border-radius:10px; border-left:3px solid #ef4444;">
-              <b>Withdraw: Rs. ${escapeHtml(amt)} | Net: Rs. ${escapeHtml(net.toFixed(0))}</b><br>
-              <span style="font-size:11px; color:#38bdf8;">${escapeHtml(w.method || "")} — ${escapeHtml(w.title || "")} (${escapeHtml(w.targetNo || "")})</span>
-              <div style="display:flex; gap:6px; margin-top:6px;">
-                <button class="btn-primary" onclick="approveWithdrawReq('${escapeHtml(doc.id)}')" style="padding:5px 10px;">Mark Paid</button>
-                <button class="btn-primary btn-red" onclick="rejectWithdrawReq('${escapeHtml(doc.id)}', '${escapeHtml(w.userId)}', ${amt})" style="padding:5px 10px;">Reject &amp; Refund</button>
-              </div>
-            </div>`;
-          });
-          document.getElementById("adminPendingWithdrawalsTrack").innerHTML = html || "<p style='color:#94a3b8;'>No pending withdrawals.</p>";
-          const repPend = document.getElementById("repPendingWithdrawals");
-          if (repPend) repPend.innerText = "Rs. " + pendingSum.toLocaleString();
+          pendingAdminWithdrawals = [];
+          snap.forEach(doc => pendingAdminWithdrawals.push({ id: doc.id, data: doc.data() }));
+          renderAdminPendingWithdrawals();
         }, err => console.error("Withdrawals listener:", err))
       );
 
