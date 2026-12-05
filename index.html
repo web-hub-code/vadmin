@@ -222,7 +222,7 @@
       <i class="fa-solid fa-user-shield"></i>
     </div>
     <h2 style="color:#38bdf8; font-weight:800; font-size:20px;">Vestify Pro Secure Admin</h2>
-    <p style="font-size:12px; color:#94a3b8; margin:6px 0 12px;">Authorized Super Admin Only: <b>webhub262@gmail.com</b></p>
+    <p style="font-size:12px; color:#94a3b8; margin:6px 0 12px;">Authorized Super Admin Only</p>
     <div style="margin-bottom:14px;">
       <span class="security-pill"><i class="fa-solid fa-lock"></i> Email Allowlist • Session Timeout • Brute-Force Guard</span>
     </div>
@@ -238,30 +238,10 @@
       <span>Continue with Google</span>
     </button>
 
-    <div style="margin:14px 0; font-size:11px; color:#64748b; display:flex; align-items:center; gap:8px;">
-      <span style="flex:1; height:1px; background:rgba(148,163,184,0.15);"></span>
-      <span>OR EMAIL &amp; PASSWORD</span>
-      <span style="flex:1; height:1px; background:rgba(148,163,184,0.15);"></span>
-    </div>
-
-    <!-- Email & Password Sign-In Form -->
-    <form onsubmit="adminEmailPasswordSignIn(event)">
-      <input type="email" id="adminEmailInput" class="modal-input" value="webhub262@gmail.com" placeholder="Admin Email" required autocomplete="email">
-      <div style="position:relative;">
-        <input type="password" id="adminPassInput" class="modal-input" placeholder="Enter Admin Password" required autocomplete="current-password" style="padding-right:42px;">
-        <button type="button" onclick="togglePassVisibility()" style="position:absolute; right:10px; top:56%; transform:translateY(-50%); background:none; border:none; color:#94a3b8; cursor:pointer; font-size:12px;">
-          <i id="passEyeIcon" class="fa-solid fa-eye"></i>
-        </button>
-      </div>
-      <button type="submit" id="emailLoginBtn" class="btn-primary" style="width:100%; margin-top:12px; padding:12px;">
-        <i class="fa-solid fa-right-to-bracket"></i> Secure Email Sign In
-      </button>
-    </form>
+    <p style="font-size:11px; color:#64748b; margin-top:14px;">Sign in using your authorized Google account.</p>
 
     <p id="adminAuthStatusMsg" style="font-size:11px; color:#f87171; margin-top:10px; min-height:16px;"></p>
-    <p style="font-size:10px; color:#64748b; margin-top:6px;">
-      Firestore Rule Tip: Enforce <code>request.auth.token.email == 'webhub262@gmail.com'</code> on admin collections.
-    </p>
+
   </div>
 
   <!-- SECURE ADMIN DASHBOARD -->
