@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vestify Pro — Dedicated Super Admin Control Panel</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+    body { background: #030b17; color: #f8fafc; min-height: 100vh; padding: 16px; }
+    .box { max-width: 920px; margin: 0 auto; background: #071326; border: 1px solid rgba(56,189,248,0.28); border-radius: 22px; padding: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.65); }
+    .inp, .sel { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(56,189,248,0.28); background: #0d1f3c; color: #fff; font-size: 12px; margin-top: 8px; outline: none; }
+    .btn { padding: 10px 14px; border-radius: 11px; border: none; background: linear-gradient(135deg,#0ea5e9,#0284c7); color: #fff; font-weight: 800; font-size: 12px; cursor: pointer; }
+    .btn-green { background: linear-gradient(135deg,#10b981,#059669); }
+    .btn-red { background: linear-gradient(135deg,#ef4444,#b91c1c); }
+    .btn-gold { background: linear-gradient(135deg,#eab308,#ca8a04); color: #0f172a; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }
+    .tab-btn { padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(56,189,248,0.25); background: #0c1d38; color: #94a3b8; font-weight: 700; font-size: 11px; cursor: pointer; }
+    .tab-btn.active { background: #0ea5e9; color: #fff; border-color: #38bdf8; }
+    .card { background: rgba(255,255,255,0.03); border: 1px solid rgba(56,189,248,0.2); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #0ea5e9; color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 12px; font-weight: 800; display: none; z-index: 99999; }
+    .list-row { background: rgba(15,23,42,0.85); border: 1px solid rgba(148,163,184,0.18); border-radius: 10px; padding: 10px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div id="adminToast" class="toast"></div>
+
+  <div class="box" id="adminLoginCard" style="max-width:440px; margin-top:40px; text-align:center;">
+    <h2 style="color:#38bdf8; font-weight:800;"><i class="fa-solid fa-user-shield"></i> Secure Admin Portal</h2>
+    <p style="font-size:11px; color:#94a3b8; margin-top:4px;">Private Admin Access Only — No Public Email or Google Button Exposed</p>
+    <input type="email" id="admLoginEmail" class="inp" placeholder="Admin Email" autocomplete="off">
+    <input type="password" id="admLoginPass" class="inp" placeholder="Admin Password" autocomplete="off">
+    <input type="password" id="admSecurityPin" class="inp" placeholder="Security PIN" autocomplete="off">
+    <button type="button" class="btn" onclick="adminPortalLogin()" style="width:100%; margin-top:14px; padding:12px;">Unlock Admin Control</button>
+  </div>
+
+  <div class="box" id="adminDashboardBox" style="display:none;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid rgba(56,189,248,0.2); padding-bottom:12px;">
+      <div>
+        <h2 style="color:#38bdf8; font-size:18px; font-weight:800;"><i class="fa-solid fa-gauge-high"></i> Vestify Pro Super Admin</h2>
+        <span style="font-size:11px; color:#10b981;">Authenticated Admin Session • Full Control</span>
+      </div>
+      <button type="button" class="btn btn-red" onclick="adminPortalLogout()" style="padding:7px 12px; font-size:11px;">Lock &amp; Exit</button>
+    </div>
+
+    <div class="tabs">
+      <button type="button" class="tab-btn active" id="tUsers" onclick="switchAdmTab('users')">Users &amp; Wallets</button>
+      <button type="button" class="tab-btn" id="tTx" onclick="switchAdmTab('tx')">Deposits &amp; Withdrawals</button>
+      <button type="button" class="tab-btn" id="tGames" onclick="switchAdmTab('games')">Casino &amp; Game Control</button>
+      <button type="button" class="tab-btn" id="tNodes" onclick="switchAdmTab('nodes')">Nodes &amp; Gift Codes</button>
+      <button type="button" class="tab-btn" id="tTickets" onclick="switchAdmTab('tickets')">Tickets &amp; Broadcast</button>
+    </div>
+
+    <!-- USERS & BALANCE / BONUS / DEDUCT -->
+    <div id="paneUsers">
+      <div class="card">
+        <b style="color:#eab308; font-size:13px;"><i class="fa-solid fa-wallet"></i> Direct User Balance / Bonus / Deduct Tool</b>
+        <input type="text" id="admTargetUser" class="inp" placeholder="Target Username (e.g. ali_khan)">
+        <div class="grid2">
+          <input type="number" id="admAmountInput" class="inp" placeholder="Amount in PKR (e.g. 500)">
+          <select id="admWalletAction" class="sel">
+            <option value="add_cash">+ Add Withdrawable Cash</option>
+            <option value="add_bonus">+ Add Play / Bonus Balance</option>
+            <option value="deduct_cash">- Deduct Withdrawable Cash</option>
+            <option value="deduct_bonus">- Deduct Play / Bonus Balance</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-green" onclick="admExecuteBalanceAction()" style="width:100%; margin-top:10px;">Apply Wallet Action</button>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <b style="color:#38bdf8; font-size:13px;">All Registered Users</b>
+          <input type="text" id="admUserFilter" class="inp" placeholder="Filter by username or email..." oninput="renderAdmUsers()" style="max-width:260px; margin-top:0;">
+        </div>
+        <div id="admUsersList" style="margin-top:10px;">Loading users...</div>
+      </div>
+    </div>
+
+    <!-- DEPOSITS & WITHDRAWALS -->
+    <div id="paneTx" style="display:none;">
+      <div class="card">
+        <b style="color:#10b981; font-size:13px;">Pending Deposits</b>
+        <div id="admPendingDeposits" style="margin-top:8px;">Loading...</div>
+      </div>
+      <div class="card">
+        <b style="color:#f87171; font-size:13px;">Pending Withdrawals</b>
+        <div id="admPendingWithdrawals" style="margin-top:8px;">Loading...</div>
+      </div>
+    </div>
+
+    <!-- CASINO & GAME CONTROL -->
+    <div id="paneGames" style="display:none;">
+      <div class="card">
+        <b style="color:#38bdf8; font-size:13px;"><i class="fa-solid fa-sliders"></i> Aviator, Dragon Tiger, Andar Bahar, Mines &amp; Money Coming Controls</b>
+        <div class="grid2">
+          <div>
+            <label style="font-size:10px; color:#94a3b8;">Aviator Mode</label>
+            <select id="admAvDiff" class="sel">
+              <option value="house_edge">Smart House Edge</option>
+              <option value="strict">High Profit (Early Crash)</option>
+              <option value="generous">Promo Traffic (Higher Mults)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:10px; color:#94a3b8;">Force Next Aviator Crash (X)</label>
+            <input type="number" step="0.01" id="admForceCrash" class="inp" placeholder="e.g. 1.25 or 20">
+          </div>
+          <div>
+            <label style="font-size:10px; color:#94a3b8;">Dragon Tiger Force Winner</label>
+            <select id="admForceDt" class="sel">
+              <option value="AUTO">AUTO</option>
+              <option value="dragon">Force DRAGON</option>
+              <option value="tiger">Force TIGER</option>
+              <option value="tie">Force TIE</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:10px; color:#94a3b8;">Andar Bahar Force Winner</label>
+            <select id="admForceAb" class="sel">
+              <option value="AUTO">AUTO</option>
+              <option value="andar">Force ANDAR</option>
+              <option value="bahar">Force BAHAR</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:10px; color:#94a3b8;">Weekday Withdrawal Tax (%)</label>
+            <input type="number" id="admTaxPct" class="inp" value="10">
+          </div>
+          <div>
+            <label style="font-size:10px; color:#94a3b8;">Live Crowd Base</label>
+            <input type="number" id="admCrowdBase" class="inp" value="280">
+          </div>
+        </div>
+        <label style="display:flex; align-items:center; gap:8px; margin-top:12px; font-size:12px; color:#fca5a5;">
+          <input type="checkbox" id="admMaintMode"> Enable Maintenance Mode on User Site
+        </label>
+        <button type="button" class="btn btn-green" onclick="admSaveGameSettings()" style="width:100%; margin-top:12px;">Save Game &amp; System Settings</button>
+      </div>
+    </div>
+
+    <!-- NODES & GIFT CODES -->
+    <div id="paneNodes" style="display:none;">
+      <div class="card">
+        <b style="color:#eab308; font-size:13px;">Create Gift / Bonus Code</b>
+        <div class="grid2">
+          <input type="text" id="admGiftCode" class="inp" placeholder="Code (e.g. VIP500)">
+          <input type="number" id="admGiftAmt" class="inp" placeholder="Bonus Amount (PKR)">
+        </div>
+        <button type="button" class="btn btn-gold" onclick="admCreateGiftCode()" style="width:100%; margin-top:10px;">Create Gift Code</button>
+      </div>
+      <div class="card">
+        <b style="color:#38bdf8; font-size:13px;">Add / Update Mining Node</b>
+        <div class="grid2">
+          <select id="admNodeCat" class="sel">
+            <option value="normal">Normal Pods</option>
+            <option value="special">Special Rigs</option>
+            <option value="offer">Exclusive Offers</option>
+          </select>
+          <input type="text" id="admNodeName" class="inp" placeholder="Node Name (e.g. Pod Alpha-5)">
+          <input type="number" id="admNodeCost" class="inp" placeholder="Cost (PKR)">
+          <input type="number" id="admNodeDaily" class="inp" placeholder="Daily Profit (PKR)">
+        </div>
+        <button type="button" class="btn" onclick="admSaveNode()" style="width:100%; margin-top:10px;">Save Node</button>
+      </div>
+    </div>
+
+    <!-- TICKETS & BROADCAST -->
+    <div id="paneTickets" style="display:none;">
+      <div class="card">
+        <b style="color:#38bdf8; font-size:13px;">Send Broadcast Announcement</b>
+        <input type="text" id="admBroadTitle" class="inp" placeholder="Title">
+        <textarea id="admBroadMsg" class="inp" placeholder="Message for users..." style="height:66px; resize:none;"></textarea>
+        <button type="button" class="btn btn-green" onclick="admSendBroadcast()" style="width:100%; margin-top:10px;">Send Broadcast</button>
+      </div>
+      <div class="card">
+        <b style="color:#eab308; font-size:13px;">Open Support Tickets</b>
+        <div id="admTicketsList" style="margin-top:8px;">Loading...</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyC5KSe58eq1PIY5FmDhGUuL8DzoJFD9sd0",
+      authDomain: "vestify-pro.firebaseapp.com",
+      databaseURL: "https://vestify-pro-default-rtdb.firebaseio.com",
+      projectId: "vestify-pro",
+      storageBucket: "vestify-pro.firebasestorage.app",
+      messagingSenderId: "751526243854",
+      appId: "1:751526243854:web:d91e582190bbc8d3be165f"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    const auth = firebase.auth();
+
+    // Admin access credentials (configure & keep private)
+    const ADMIN_ACCESS_EMAIL = "webhub262@gmail.com";
+    const ADMIN_ACCESS_PASS = "VestifyAdmin@2026";
+    const ADMIN_ACCESS_PIN = "78692";
+    let adminUsersCache = [];
+
+    function admToast(msg) {
+      const t = document.getElementById("adminToast");
+      t.innerText = msg; t.style.display = "block";
+      setTimeout(() => t.style.display = "none", 3200);
+    }
+
+    function adminPortalLogin() {
+      const em = (document.getElementById("admLoginEmail").value || "").trim().toLowerCase();
+      const pw = document.getElementById("admLoginPass").value || "";
+      const pin = document.getElementById("admSecurityPin").value || "";
+      if (em !== ADMIN_ACCESS_EMAIL.toLowerCase() || pw !== ADMIN_ACCESS_PASS || pin !== ADMIN_ACCESS_PIN) {
+        admToast("Invalid admin credentials.");
+        return;
+      }
+      auth.signInWithEmailAndPassword(em, pw).catch(() => {}).finally(() => {
+        sessionStorage.setItem("vp_adm_ok", "1");
+        document.getElementById("adminLoginCard").style.display = "none";
+        document.getElementById("adminDashboardBox").style.display = "block";
+        startAdmStreams();
+      });
+    }
+
+    function adminPortalLogout() {
+      sessionStorage.removeItem("vp_adm_ok");
+      document.getElementById("adminDashboardBox").style.display = "none";
+      document.getElementById("adminLoginCard").style.display = "block";
+    }
+
+    function switchAdmTab(key) {
+      const map = { users: ["tUsers","paneUsers"], tx: ["tTx","paneTx"], games: ["tGames","paneGames"], nodes: ["tNodes","paneNodes"], tickets: ["tTickets","paneTickets"] };
+      Object.keys(map).forEach(k => {
+        document.getElementById(map[k][0]).classList.toggle("active", k === key);
+        document.getElementById(map[k][1]).style.display = k === key ? "block" : "none";
+      });
+    }
+
+    function startAdmStreams() {
+      db.collection("users").onSnapshot(snap => {
+        adminUsersCache = [];
+        snap.forEach(d => adminUsersCache.push({ id: d.id, data: d.data() }));
+        renderAdmUsers();
+      });
+
+      db.collection("deposits").where("status", "==", "pending").onSnapshot(snap => {
+        let h = "";
+        snap.forEach(d => {
+          const x = d.data();
+          h += `<div class="list-row"><div><b>Rs. ${x.amount}</b> (${x.gatewayChannel}) • TID: ${x.transactionId}</div><div style="display:flex;gap:6px;"><button class="btn btn-green" onclick="admApproveDep('${d.id}','${x.userId}',${x.amount})">Approve</button><button class="btn btn-red" onclick="db.collection('deposits').doc('${d.id}').update({status:'rejected'})">Reject</button></div></div>`;
+        });
+        document.getElementById("admPendingDeposits").innerHTML = h || "<p style='color:#94a3b8;font-size:12px;'>No pending deposits.</p>";
+      });
+
+      db.collection("withdrawals").where("status", "==", "pending").onSnapshot(snap => {
+        let h = "";
+        snap.forEach(d => {
+          const w = d.data();
+          h += `<div class="list-row"><div><b>Rs. ${w.amount}</b> → ${w.method} (${w.targetNo}) [${w.title}]</div><div style="display:flex;gap:6px;"><button class="btn" onclick="db.collection('withdrawals').doc('${d.id}').update({status:'approved'})">Mark Paid</button><button class="btn btn-red" onclick="admRejectWith('${d.id}','${w.userId}',${w.amount})">Reject &amp; Refund</button></div></div>`;
+        });
+        document.getElementById("admPendingWithdrawals").innerHTML = h || "<p style='color:#94a3b8;font-size:12px;'>No pending withdrawals.</p>";
+      });
+
+      db.collection("support_tickets").onSnapshot(snap => {
+        let h = "";
+        snap.forEach(d => {
+          const t = d.data();
+          h += `<div class="list-row"><div><b>${t.subject}</b> (${t.username}) — ${t.message}</div><button class="btn" onclick="admReplyTicket('${d.id}')">Reply</button></div>`;
+        });
+        document.getElementById("admTicketsList").innerHTML = h || "<p style='color:#94a3b8;font-size:12px;'>No tickets.</p>";
+      });
+    }
+
+    function renderAdmUsers() {
+      const q = (document.getElementById("admUserFilter")?.value || "").trim().toLowerCase();
+      const rows = adminUsersCache.filter(({ data: u }) => !q || (u.username || "").toLowerCase().includes(q) || (u.email || "").toLowerCase().includes(q));
+      document.getElementById("admUsersList").innerHTML = rows.map(({ id, data: u }) => {
+        const cash = Number(u.withdrawableBalance ?? u.balance ?? 0);
+        const bonus = Number(u.bonusBalance ?? 0);
+        return `<div class="list-row">
+          <div><b>${u.username || "User"}</b> (${u.email || ""})<br><span style="color:#10b981;">Cash: Rs.${cash.toFixed(0)}</span> • <span style="color:#eab308;">Bonus: Rs.${bonus.toFixed(0)}</span></div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-gold" onclick="document.getElementById('admTargetUser').value='${u.username || ''}'">Select</button>
+            <button class="btn ${u.isBlocked ? 'btn-green' : 'btn-red'}" onclick="db.collection('users').doc('${id}').update({isBlocked:${!u.isBlocked}})">${u.isBlocked ? 'Unblock' : 'Block'}</button>
+          </div>
+        </div>`;
+      }).join("") || "<p style='color:#94a3b8;font-size:12px;'>No users found.</p>";
+    }
+
+    function admExecuteBalanceAction() {
+      const uname = (document.getElementById("admTargetUser").value || "").trim().toLowerCase();
+      const amt = parseFloat(document.getElementById("admAmountInput").value);
+      const act = document.getElementById("admWalletAction").value;
+      if (!uname || isNaN(amt) || amt <= 0) return admToast("Enter valid username and positive amount.");
+      db.collection("users").where("username", "==", uname).get().then(snap => {
+        if (snap.empty) return admToast("User not found.");
+        const docSnap = snap.docs[0];
+        const curCash = Number(docSnap.data().withdrawableBalance ?? docSnap.data().balance ?? 0);
+        const curBonus = Number(docSnap.data().bonusBalance ?? 0);
+        let nextCash = curCash, nextBonus = curBonus;
+        if (act === "add_cash") nextCash = curCash + amt;
+        if (act === "add_bonus") nextBonus = curBonus + amt;
+        if (act === "deduct_cash") nextCash = Math.max(0, curCash - amt);
+        if (act === "deduct_bonus") nextBonus = Math.max(0, curBonus - amt);
+        return docSnap.ref.update({ withdrawableBalance: nextCash, bonusBalance: nextBonus, balance: nextCash + nextBonus }).then(() => admToast("Wallet updated!"));
+      });
+    }
+
+    function admApproveDep(docId, userId, amount) {
+      db.collection("users").doc(userId).get().then(d => {
+        const rate = (d.exists && d.data().hasDepositedBefore) ? 0.04 : 0.08;
+        const bonus = amount * rate;
+        const b = db.batch();
+        b.update(db.collection("deposits").doc(docId), { status: "approved" });
+        b.update(db.collection("users").doc(userId), {
+          withdrawableBalance: firebase.firestore.FieldValue.increment(amount),
+          bonusBalance: firebase.firestore.FieldValue.increment(bonus),
+          balance: firebase.firestore.FieldValue.increment(amount + bonus),
+          hasDepositedBefore: true
+        });
+        return b.commit();
+      }).then(() => admToast("Deposit approved!"));
+    }
+
+    function admRejectWith(docId, userId, amt) {
+      const b = db.batch();
+      b.update(db.collection("withdrawals").doc(docId), { status: "rejected" });
+      b.update(db.collection("users").doc(userId), { withdrawableBalance: firebase.firestore.FieldValue.increment(amt), balance: firebase.firestore.FieldValue.increment(amt) });
+      b.commit().then(() => admToast("Withdrawal rejected & refunded."));
+    }
+
+    function admSaveGameSettings() {
+      const fc = parseFloat(document.getElementById("admForceCrash").value);
+      db.collection("system_settings").doc("game_tax_config").set({
+        aviatorDifficulty: document.getElementById("admAvDiff").value,
+        forcedCrashPoint: (!isNaN(fc) && fc >= 1) ? fc : null,
+        forceDtWinner: document.getElementById("admForceDt").value,
+        forceAbWinner: document.getElementById("admForceAb").value,
+        weekdayTaxPercent: parseFloat(document.getElementById("admTaxPct").value) || 10,
+        crowdBaseCount: parseInt(document.getElementById("admCrowdBase").value, 10) || 280,
+        maintenanceMode: Boolean(document.getElementById("admMaintMode").checked)
+      }, { merge: true }).then(() => admToast("Game & system settings saved!"));
+    }
+
+    function admCreateGiftCode() {
+      const code = (document.getElementById("admGiftCode").value || "").trim().toUpperCase();
+      const amt = parseFloat(document.getElementById("admGiftAmt").value);
+      if (!code || isNaN(amt) || amt <= 0) return admToast("Enter code and amount.");
+      db.collection("gift_codes").doc(code).set({ code, amount: amt, maxRedemptions: 500, redeemedBy: {}, redeemedCount: 0, active: true, timestamp: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }).then(() => admToast("Gift code created!"));
+    }
+
+    function admSaveNode() {
+      const cat = document.getElementById("admNodeCat").value;
+      const name = (document.getElementById("admNodeName").value || "").trim();
+      const cost = parseFloat(document.getElementById("admNodeCost").value);
+      const daily = parseFloat(document.getElementById("admNodeDaily").value);
+      if (!name || isNaN(cost) || isNaN(daily)) return admToast("Enter valid node details.");
+      db.collection("node_configs").doc(name).set({ nodeId: name, category: cat, cost, dailyYield: daily, duration: 30, isDeleted: false }, { merge: true }).then(() => admToast("Node saved!"));
+    }
+
+    function admSendBroadcast() {
+      const title = (document.getElementById("admBroadTitle").value || "").trim();
+      const message = (document.getElementById("admBroadMsg").value || "").trim();
+      if (!title || !message) return admToast("Enter title and message.");
+      db.collection("broadcasts").add({ title, message, timestamp: firebase.firestore.FieldValue.serverTimestamp() }).then(() => admToast("Broadcast sent!"));
+    }
+
+    function admReplyTicket(id) {
+      const r = prompt("Enter admin reply:");
+      if (r) db.collection("support_tickets").doc(id).update({ adminReply: r, status: "resolved" }).then(() => admToast("Ticket resolved!"));
+    }
+
+    if (sessionStorage.getItem("vp_adm_ok") === "1") {
+      document.getElementById("adminLoginCard").style.display = "none";
+      document.getElementById("adminDashboardBox").style.display = "block";
+      startAdmStreams();
+    }
+  </script>
+</body>
+</html>
