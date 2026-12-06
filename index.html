@@ -240,6 +240,162 @@
       opacity: 0;
     }
     #rewardToast.toast-show { transform: translateX(-50%) translateY(0); opacity: 1; }
+  
+    /* Modern VAdmin visual refresh — presentation only */
+    :root {
+      --bg-main:#050b16;
+      --bg-card:#0b1729;
+      --bg-card-2:#101f34;
+      --border-soft:rgba(91,170,235,.20);
+      --accent:#2698f3;
+      --accent-bright:#62c2ff;
+      --text-main:#f4f8ff;
+      --text-muted:#9aabc2;
+    }
+    html { scroll-behavior:smooth; }
+    body {
+      padding:clamp(10px,2.4vw,28px);
+      background:
+        radial-gradient(ellipse at 8% 0%,rgba(30,144,255,.16),transparent 36%),
+        radial-gradient(ellipse at 94% 8%,rgba(20,184,166,.09),transparent 32%),
+        #050b16;
+      letter-spacing:.005em;
+    }
+    .admin-shell {
+      width:min(100%,1180px);
+      max-width:1180px;
+      padding:clamp(16px,2.7vw,30px);
+      border:1px solid rgba(110,180,240,.2);
+      border-radius:26px;
+      background:linear-gradient(145deg,rgba(12,27,48,.97),rgba(7,17,32,.98));
+      box-shadow:0 24px 70px rgba(0,0,0,.42),inset 0 1px rgba(255,255,255,.035);
+    }
+    #adminDashboardShell > div:first-child {
+      padding:4px 0 20px !important;
+      margin-bottom:20px !important;
+      border-bottom-color:rgba(148,183,220,.16) !important;
+      gap:16px !important;
+    }
+    #adminDashboardShell h3 {
+      font-size:clamp(19px,2.4vw,25px) !important;
+      letter-spacing:-.04em;
+    }
+    #loggedAdminBadge { font-size:12px !important; }
+    .auth-tabs {
+      display:grid;
+      grid-template-columns:repeat(auto-fit,minmax(145px,1fr));
+      gap:9px;
+      padding:10px;
+      margin-bottom:22px;
+      border-radius:20px;
+      background:rgba(3,10,22,.62);
+      border:1px solid rgba(148,183,220,.13);
+    }
+    .auth-tab-btn {
+      min-height:44px;
+      padding:11px 12px;
+      border:1px solid transparent;
+      border-radius:13px;
+      background:rgba(255,255,255,.025);
+      color:#a9b8cc;
+      font-size:12px;
+      font-weight:750;
+      transition:background .2s,border-color .2s,color .2s,transform .2s;
+    }
+    .auth-tab-btn:hover {
+      color:#eaf6ff;
+      background:rgba(56,146,220,.10);
+      border-color:rgba(96,165,250,.18);
+      transform:translateY(-1px);
+    }
+    .auth-tab-btn.active {
+      color:#fff;
+      background:linear-gradient(135deg,#168ee5,#0875c7);
+      border-color:rgba(125,211,252,.36);
+      box-shadow:0 7px 18px rgba(2,132,199,.22);
+    }
+    #adminDashboardShell h5 {
+      font-size:15px !important;
+      font-weight:800;
+      letter-spacing:-.02em;
+      margin-bottom:13px !important;
+    }
+    #adminLiveTrackerFeed > *, #adminPendingDepositsTrack > *,
+    #adminPendingWithdrawalsTrack > *, #adminUsersTrack > * {
+      border:1px solid rgba(148,183,220,.12);
+      border-radius:15px !important;
+      background:rgba(18,34,55,.78) !important;
+      padding:14px !important;
+    }
+    .modal-input,.modal-select {
+      min-height:44px;
+      padding:12px 14px;
+      border-radius:12px;
+      background:rgba(3,11,23,.82);
+      border-color:rgba(125,170,215,.22);
+      font-size:13px;
+    }
+    .modal-input:focus,.modal-select:focus {
+      border-color:#38bdf8;
+      box-shadow:0 0 0 3px rgba(56,189,248,.10);
+    }
+    .btn-primary,.vp-admin-action-btn,.sticky-btn {
+      min-height:40px;
+      border-radius:12px;
+      font-size:12px;
+      transition:filter .2s,transform .2s,box-shadow .2s;
+    }
+    .btn-primary:hover,.vp-admin-action-btn:hover,.sticky-btn:hover {
+      filter:brightness(1.1);
+      transform:translateY(-1px);
+    }
+    .game-ctrl-card,.admin-promo-card,.admin-chat-message {
+      border-radius:16px;
+      border-color:rgba(125,170,215,.16);
+      background:rgba(16,31,51,.78);
+    }
+    .security-pill { font-size:10px; padding:6px 11px; }
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible {
+      outline:2px solid #38bdf8;
+      outline-offset:2px;
+    }
+    @media(max-width:600px) {
+      body { padding:9px; }
+      .admin-shell {
+        padding:16px;
+        border-radius:21px;
+        margin:0 auto;
+      }
+      #adminDashboardShell > div:first-child {
+        align-items:flex-start !important;
+      }
+      #adminDashboardShell > div:first-child > div:last-child {
+        width:100%;
+      }
+      #adminDashboardShell > div:first-child > div:last-child button {
+        flex:1;
+        min-height:42px;
+      }
+      .auth-tabs {
+        grid-template-columns:repeat(2,minmax(0,1fr));
+        gap:7px;
+        padding:8px;
+      }
+      .auth-tab-btn {
+        min-width:0;
+        min-height:46px;
+        padding:9px 6px;
+        font-size:11px;
+        overflow-wrap:anywhere;
+      }
+      .grid-2 { grid-template-columns:1fr; }
+    }
+    @media(max-width:360px) {
+      .admin-shell { padding:12px; }
+      .auth-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .auth-tab-btn { font-size:10px; }
+    }
+
   </style>
 </head>
 <body>
