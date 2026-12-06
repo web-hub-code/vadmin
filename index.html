@@ -112,6 +112,18 @@
     .admin-chat-actions button.is-pinned { color:#fbbf24;border-color:rgba(245,158,11,.35); }
     .admin-chat-actions button.delete-action { color:#f87171;border-color:rgba(248,113,113,.25); }
     @media(max-width:520px) { #adminCommunityChatManager { padding:11px !important; } .admin-chat-actions button { flex:1 1 calc(50% - 5px); } .admin-chat-message-top { gap:4px; } }
+    .admin-promo-card { background:rgba(255,255,255,.035);border:1px solid rgba(56,189,248,.16);border-radius:12px;padding:10px;min-width:0; }
+    .admin-promo-head { display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap; }
+    .admin-promo-head>div { display:flex;align-items:center;gap:7px;flex-wrap:wrap; }
+    .admin-promo-amount { color:#34d399;font-size:13px; }
+    .admin-promo-status { font-size:8px;font-weight:800;letter-spacing:.05em;border-radius:999px;padding:3px 7px; }
+    .admin-promo-status.active { background:rgba(16,185,129,.13);color:#34d399; }
+    .admin-promo-status.disabled { background:rgba(248,113,113,.12);color:#f87171; }
+    .admin-promo-meta { color:#94a3b8;font-size:10px;margin-top:6px;overflow-wrap:anywhere; }
+    .admin-promo-actions { display:flex;gap:6px;flex-wrap:wrap;margin-top:9px; }
+    .admin-promo-actions button { border:1px solid rgba(56,189,248,.2);background:rgba(14,165,233,.08);color:#bae6fd;border-radius:8px;padding:6px 9px;font-size:10px;font-weight:700;cursor:pointer; }
+    .admin-promo-actions button.danger { color:#fca5a5;border-color:rgba(248,113,113,.25);background:rgba(248,113,113,.06); }
+    @media(max-width:520px) { .admin-promo-actions button { flex:1 1 28%; } }
     .btn-google:hover { background: #f1f5f9; }
     .btn-google:active { transform: scale(0.99); }
     .auth-tabs {
@@ -319,6 +331,15 @@
           <input type="number" id="adminGiftMaxRedemptions" class="modal-input" placeholder="Max Claims (default 500)" value="500">
         </div>
         <button type="button" class="btn-primary" onclick="createCustomBonusCode()" style="width:100%; margin-top:8px;">Create Gift Code</button>
+      </div>
+      <div style="background:rgba(14,165,233,.045);padding:12px;border-radius:14px;margin-bottom:12px;border:1px solid rgba(56,189,248,.18);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div><b style="font-size:12px;color:#38bdf8;">PROMO / GIFT CODE MANAGER</b><p style="font-size:10px;color:#94a3b8;margin-top:3px;">Edit rewards, limits, enable/disable or remove codes</p></div>
+          <button type="button" class="btn-primary" onclick="loadAdminGiftCodesManager()" style="padding:7px 10px;font-size:10px;"><i class="fa-solid fa-rotate"></i> Refresh</button>
+        </div>
+        <input id="adminGiftCodesSearch" class="modal-input" type="search" placeholder="Search promo code..." oninput="renderAdminGiftCodesManager()" style="margin:10px 0 7px;">
+        <div id="adminGiftCodesManagerStats" style="font-size:10px;color:#94a3b8;margin-bottom:8px;">Loading promo codes...</div>
+        <div id="adminGiftCodesManagerFeed" style="display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto;">Loading promo codes...</div>
       </div>
       <input type="text" id="adminUserSearchInput" class="modal-input" placeholder="Search user by username or email..." oninput="renderAdminUsersFiltered()" style="margin-bottom:10px;">
       <div id="adminUsersTrack" style="font-size:12px; display:flex; flex-direction:column; gap:8px;">Loading users...</div>
@@ -983,6 +1004,7 @@
         document.getElementById(map[k][0]).classList.toggle("active", k === tab);
         document.getElementById(map[k][1]).style.display = k === tab ? "block" : "none";
       });
+      if (tab === "users") loadAdminGiftCodesManager();
     };
 
 
@@ -1448,27 +1470,123 @@
       });
     };
 
+    let adminGiftCodesCache = [];
+
+    window.loadAdminGiftCodesManager = function() {
+      const feed = document.getElementById("adminGiftCodesManagerFeed");
+      if (!feed) return;
+      feed.innerHTML = '<p style="color:#94a3b8;font-size:11px;">Loading promo codes...</p>';
+      db.collection("gift_codes").get().then(snap => {
+        adminGiftCodesCache = [];
+        snap.forEach(doc => adminGiftCodesCache.push({id:doc.id,data:doc.data() || {}}));
+        adminGiftCodesCache.sort((a,b) => String(a.id).localeCompare(String(b.id)));
+        renderAdminGiftCodesManager();
+      }).catch(err => {
+        console.error("Promo code manager load:",err);
+        feed.innerHTML = '<p style="color:#f87171;font-size:11px;">Unable to load promo codes. Check Firestore permissions.</p>';
+      });
+    };
+
+    window.renderAdminGiftCodesManager = function() {
+      const feed = document.getElementById("adminGiftCodesManagerFeed");
+      if (!feed) return;
+      const q = (document.getElementById("adminGiftCodesSearch")?.value || "").trim().toLowerCase();
+      const total = adminGiftCodesCache.length;
+      const active = adminGiftCodesCache.filter(x => x.data.active !== false).length;
+      const used = adminGiftCodesCache.reduce((n,x) => n + (Number(x.data.redeemedCount) || Object.keys(x.data.redeemedBy || {}).length),0);
+      const stats = document.getElementById("adminGiftCodesManagerStats");
+      if (stats) stats.textContent = total + " total codes · " + active + " active · " + (total-active) + " disabled · " + used + " total redemptions";
+      const rows = adminGiftCodesCache.filter(x => x.id.toLowerCase().includes(q));
+      if (!rows.length) { feed.innerHTML = '<p style="padding:14px;text-align:center;color:#94a3b8;font-size:11px;">No matching promo codes.</p>'; return; }
+      feed.innerHTML = rows.map(({id,data:d}) => {
+        const isActive = d.active !== false;
+        const redeemed = Number(d.redeemedCount) || Object.keys(d.redeemedBy || {}).length;
+        const max = Number(d.maxRedemptions) || 0;
+        const usage = max > 0 ? redeemed + " / " + max + " used" : redeemed + " used · unlimited";
+        const encodedId = encodeURIComponent(id);
+        const created = adminTransactionDate(d.timestamp);
+        return '<article class="admin-promo-card">' +
+          '<div class="admin-promo-head"><div><b>' + escapeHtml(id) + '</b><span class="admin-promo-status ' + (isActive ? 'active' : 'disabled') + '">' + (isActive ? 'ACTIVE' : 'DISABLED') + '</span></div><b class="admin-promo-amount">Rs. ' + escapeHtml(Number(d.amount || 0).toLocaleString()) + '</b></div>' +
+          '<div class="admin-promo-meta">' + escapeHtml(usage) + ' · Created: ' + escapeHtml(created) + '</div>' +
+          '<div class="admin-promo-actions">' +
+          '<button type="button" onclick="adminEditGiftCode(decodeURIComponent(\'' + encodedId + '\'))"><i class="fa-solid fa-pen"></i> Edit</button>' +
+          '<button type="button" onclick="adminToggleGiftCode(decodeURIComponent(\'' + encodedId + '\'),' + isActive + ')">' + (isActive ? 'Disable' : 'Enable') + '</button>' +
+          '<button type="button" class="danger" onclick="adminDeleteGiftCode(decodeURIComponent(\'' + encodedId + '\'))"><i class="fa-solid fa-trash"></i> Delete</button>' +
+          '</div></article>';
+      }).join("");
+    };
+
+    window.adminEditGiftCode = function(codeId) {
+      refreshSessionActivity();
+      const item = adminGiftCodesCache.find(x => x.id === codeId);
+      if (!item) return triggerToastDisplay("Promo code not found. Refresh the list.");
+      const current = item.data || {};
+      const amountRaw = prompt("New bonus amount in PKR:",String(current.amount || ""));
+      if (amountRaw === null) return;
+      const amount = Number(amountRaw);
+      if (!Number.isFinite(amount) || amount <= 0) return triggerToastDisplay("Enter a valid bonus amount.");
+      const limitRaw = prompt("Maximum redemptions (0 = unlimited):",String(current.maxRedemptions || 0));
+      if (limitRaw === null) return;
+      const maxRedemptions = Number(limitRaw);
+      const redeemed = Number(current.redeemedCount) || Object.keys(current.redeemedBy || {}).length;
+      if (!Number.isInteger(maxRedemptions) || maxRedemptions < 0 || (maxRedemptions > 0 && maxRedemptions < redeemed)) {
+        return triggerToastDisplay("Limit must be 0 (unlimited) or at least the number already redeemed.");
+      }
+      db.collection("gift_codes").doc(codeId).update({amount,maxRedemptions,updatedAt:firebase.firestore.FieldValue.serverTimestamp()}).then(() => {
+        triggerToastDisplay(codeId + " updated.");
+        logAdminAction("Updated gift code " + codeId + " (Rs." + amount + ", max " + (maxRedemptions || "unlimited") + ")");
+        loadAdminGiftCodesManager();
+      }).catch(err => { console.error(err); triggerToastDisplay("Unable to update promo code."); });
+    };
+
+    window.adminToggleGiftCode = function(codeId,currentActive) {
+      refreshSessionActivity();
+      db.collection("gift_codes").doc(codeId).update({active:!currentActive,updatedAt:firebase.firestore.FieldValue.serverTimestamp()}).then(() => {
+        triggerToastDisplay(codeId + (currentActive ? " disabled." : " enabled."));
+        logAdminAction((currentActive ? "Disabled" : "Enabled") + " gift code " + codeId);
+        loadAdminGiftCodesManager();
+      }).catch(err => { console.error(err); triggerToastDisplay("Unable to change promo status."); });
+    };
+
+    window.adminDeleteGiftCode = function(codeId) {
+      refreshSessionActivity();
+      const item = adminGiftCodesCache.find(x => x.id === codeId);
+      if (!item) return triggerToastDisplay("Promo code not found. Refresh the list.");
+      const redeemed = Number(item.data.redeemedCount) || Object.keys(item.data.redeemedBy || {}).length;
+      if (!confirm("Permanently delete " + codeId + "? It has " + redeemed + " redemption(s). Existing credited bonuses will NOT be reversed. This cannot be undone.")) return;
+      db.collection("gift_codes").doc(codeId).delete().then(() => {
+        triggerToastDisplay(codeId + " deleted.");
+        logAdminAction("Deleted gift code " + codeId + " (historical credited bonuses unchanged)");
+        loadAdminGiftCodesManager();
+      }).catch(err => { console.error(err); triggerToastDisplay("Unable to delete promo code."); });
+    };
+
     window.createCustomBonusCode = function() {
       refreshSessionActivity();
       const code = document.getElementById("adminGiftCode").value.trim().toUpperCase();
-      const amt = parseFloat(document.getElementById("adminGiftAmount").value);
-      const maxRedemptions = parseInt(document.getElementById("adminGiftMaxRedemptions").value, 10) || 500;
-      if (!code || isNaN(amt) || amt <= 0) {
-        return triggerToastDisplay("Enter valid code & bonus amount.");
+      const amt = Number(document.getElementById("adminGiftAmount").value);
+      const maxRaw = document.getElementById("adminGiftMaxRedemptions").value;
+      const maxRedemptions = maxRaw.trim() === "" ? 500 : Number(maxRaw);
+      if (!/^[A-Z0-9_-]{3,32}$/.test(code) || !Number.isFinite(amt) || amt <= 0 || !Number.isInteger(maxRedemptions) || maxRedemptions < 0) {
+        return triggerToastDisplay("Use a 3–32 character code, valid bonus amount and limit (0 = unlimited).");
       }
-      db.collection("gift_codes").doc(code).set({
-        code,
-        amount: amt,
-        maxRedemptions,
-        redeemedBy: {},
-        redeemedCount: 0,
-        active: true,
-        timestamp: firebase.firestore.FieldValue.serverTimestamp()
-      }, { merge: true }).then(() => {
-        triggerToastDisplay(`Gift Code ${code} created!`);
-        logAdminAction(`Created gift code ${code} (Rs.${amt}, max ${maxRedemptions})`);
+      const codeRef = db.collection("gift_codes").doc(code);
+      db.runTransaction(async tx => {
+        const existing = await tx.get(codeRef);
+        if (existing.exists) throw new Error("CODE_EXISTS");
+        tx.set(codeRef,{
+          code,amount:amt,maxRedemptions,redeemedBy:{},redeemedCount:0,active:true,isRedeemed:false,
+          timestamp:firebase.firestore.FieldValue.serverTimestamp()
+        });
+      }).then(() => {
+        triggerToastDisplay("Gift Code " + code + " created!");
+        logAdminAction("Created gift code " + code + " (Rs." + amt + ", max " + (maxRedemptions || "unlimited") + ")");
         document.getElementById("adminGiftCode").value = "";
         document.getElementById("adminGiftAmount").value = "";
+        loadAdminGiftCodesManager();
+      }).catch(err => {
+        if (err.message === "CODE_EXISTS") return triggerToastDisplay("This code already exists. Edit the existing code instead.");
+        console.error(err); triggerToastDisplay("Unable to create gift code.");
       });
     };
 
