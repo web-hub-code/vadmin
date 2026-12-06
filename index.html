@@ -1249,15 +1249,9 @@
         const isPinned = !!d.isPinned || (!!adminCommunityChatPinnedId && item.id === adminCommunityChatPinnedId) || (!!pinnedText && String(d.text || "") === pinnedText);
         const safeId = escapeHtml(item.id);
         const reactionHtml = ["🔥","❤️","🚀","👍","😂"].map(emoji => '<span class="admin-chat-reaction">' + emoji + ' ' + (Number(reactions[emoji]) || 0) + '</span>').join("");
-        const adminReactions = d.adminReactions || {};
-        const adminReactionHtml = ["🔥","❤️","🚀","👍","😂"].map(emoji =>
-          '<button type="button" class="admin-chat-reaction" style="cursor:pointer;border:1px solid rgba(56,189,248,.25);background:rgba(56,189,248,.08);color:#bae6fd;" onclick="adminChatAddReaction(\\'' + safeId + '\\',\\'' + emoji + '\\')" title="Add an admin reaction">' +
-          emoji + ' +' + (Number(adminReactions[emoji]) || 0) + '</button>'
-        ).join("");
         return '<article class="admin-chat-message ' + (d.isAdmin ? 'admin-post' : '') + '">' +
           '<div class="admin-chat-message-top"><div><b>' + escapeHtml(d.senderName || "Member") + '</b> ' + (d.isAdmin ? '<span class="admin-chat-role">OFFICIAL ADMIN</span>' : '<span class="admin-chat-member">MEMBER</span>') + '</div><time>' + escapeHtml(stamp) + '</time></div>' +
           '<p class="admin-chat-message-text">' + escapeHtml(d.text || "") + '</p><div class="admin-chat-reactions-row">' + reactionHtml + '</div>' +
-          '<div style="font-size:9px;color:#7dd3fc;font-weight:800;margin-top:7px;">ADMIN REACTIONS · SEPARATE COUNT</div><div class="admin-chat-reactions-row">' + adminReactionHtml + '</div>' +
           '<div class="admin-chat-actions"><button type="button" onclick="adminChatQuoteMessage(\'' + safeId + '\')"><i class="fa-solid fa-reply"></i> Reply</button>' +
           '<button type="button" onclick="adminChatCopyMessage(\'' + safeId + '\')"><i class="fa-regular fa-copy"></i> Copy</button>' +
           '<button type="button" class="' + (isPinned ? 'is-pinned' : '') + '" onclick="adminChatPinMessage(\'' + safeId + '\')"><i class="fa-solid fa-thumbtack"></i> ' + (isPinned ? 'Pinned' : 'Pin') + '</button>' +
@@ -1279,28 +1273,6 @@
         if (status) { status.textContent = "● CONNECTION ERROR"; status.style.color = "#f87171"; }
         const target = document.getElementById("adminCommunityChatFeed");
         if (target) target.textContent = "Unable to load chat messages. Check Firestore access and connection.";
-      });
-    };
-
-    window.adminChatAddReaction = function(id, emoji) {
-      refreshSessionActivity();
-      if (!isAdminSessionAuthenticated) return triggerToastDisplay("Admin access required.");
-      const allowed = ["🔥","❤️","🚀","👍","😂"];
-      if (!allowed.includes(emoji)) return;
-      const msgRef = db.collection("community_chat").doc(id);
-      db.runTransaction(async tx => {
-        const snap = await tx.get(msgRef);
-        if (!snap.exists) throw new Error("Message no longer exists.");
-        const data = snap.data() || {};
-        const counts = Object.assign({}, data.adminReactions || {});
-        counts[emoji] = Math.max(0, Number(counts[emoji]) || 0) + 1;
-        tx.update(msgRef, { adminReactions: counts, adminReactionsUpdatedAt: firebase.firestore.FieldValue.serverTimestamp() });
-      }).then(() => {
-        triggerToastDisplay("Admin reaction added. User reactions remain unchanged.");
-        logAdminAction("Added admin chat reaction " + emoji + " to message: " + id);
-      }).catch(err => {
-        console.error("Admin chat reaction:", err);
-        triggerToastDisplay("Unable to add admin reaction.");
       });
     };
 
