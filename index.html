@@ -396,6 +396,29 @@
       .auth-tab-btn { font-size:10px; }
     }
 
+
+.admin-shell{max-width:1480px;width:100%;padding:24px 26px 30px 270px;min-height:calc(100vh - 32px);position:relative}
+.auth-tabs{position:fixed;z-index:100;left:24px;top:24px;bottom:24px;width:224px;overflow-y:auto;display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:15px 12px;border-radius:20px;background:rgba(7,19,38,.97);border:1px solid rgba(56,189,248,.2);box-shadow:0 18px 55px rgba(0,0,0,.38);backdrop-filter:blur(20px)}
+.admin-nav-brand{display:flex;align-items:center;gap:10px;padding:8px 8px 18px;margin-bottom:8px;border-bottom:1px solid rgba(148,163,184,.14);color:#f8fafc}
+.admin-brand-mark{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,#0ea5e9,#2563eb);font-size:13px;font-weight:900}
+.admin-nav-brand b,.admin-nav-brand small{display:block}.admin-nav-brand b{font-size:11px;letter-spacing:.08em}.admin-nav-brand small{font-size:8px;color:#7dd3fc;letter-spacing:.18em;margin-top:3px}
+.admin-nav-label{font-size:8px;color:#64748b;font-weight:900;letter-spacing:.16em;padding:12px 10px 5px}
+.auth-tab-btn{flex:0 0 auto;width:100%;text-align:left;display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:11px;font-size:11px;color:#a9b8cc;transition:background .18s,color .18s}
+.auth-tab-btn i{width:16px;text-align:center;color:#7c9ab8}.auth-tab-btn:hover{background:rgba(56,189,248,.08);color:#fff}.auth-tab-btn.active{background:linear-gradient(110deg,rgba(14,165,233,.24),rgba(2,132,199,.1));color:#7dd3fc;box-shadow:inset 2px 0 #38bdf8}
+.admin-overview-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin:12px 0 22px}
+.admin-overview-heading h2,.admin-module-intro h2{font-size:clamp(24px,3vw,34px);letter-spacing:-.055em;margin:6px 0;color:#f4f8ff}
+.admin-overview-heading p,.admin-module-intro p{color:#9aabc2;font-size:12px;line-height:1.6}.admin-eyebrow{color:#65c6ff;font-size:9px;font-weight:900;letter-spacing:.18em}
+.admin-live-indicator{color:#6ee7b7;background:rgba(16,185,129,.09);border:1px solid rgba(16,185,129,.2);border-radius:999px;padding:8px 11px;font-size:9px;font-weight:900}
+.admin-module-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.admin-module-card{text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:10px;min-height:158px;padding:19px;border-radius:18px;border:1px solid rgba(125,170,215,.15);background:linear-gradient(145deg,rgba(19,39,64,.88),rgba(10,23,40,.92));color:#f4f8ff;cursor:pointer;transition:transform .2s,border-color .2s,box-shadow .2s}
+.admin-module-card:hover{transform:translateY(-3px);border-color:rgba(56,189,248,.48);box-shadow:0 12px 30px rgba(0,0,0,.22)}
+.admin-module-icon{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;color:#7dd3fc;background:rgba(14,165,233,.13);border:1px solid rgba(56,189,248,.17)}
+.admin-module-card strong{font-size:13px;letter-spacing:-.02em}.admin-module-card small{color:#91a4bc;font-size:10px;line-height:1.45}.admin-module-link{color:#67c7ff;font-size:10px;font-weight:800;margin-top:auto}
+.admin-module-intro{margin:8px 0 18px;padding-bottom:16px;border-bottom:1px solid rgba(148,183,220,.14)}
+@media(max-width:900px){.admin-module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){body{padding:8px}.admin-shell{padding:14px;min-height:calc(100vh - 16px);border-radius:18px}.auth-tabs{position:sticky;top:6px;left:auto;bottom:auto;width:100%;max-height:none;overflow-x:auto;flex-direction:row;flex-wrap:nowrap;gap:5px;padding:8px;margin:0 0 16px;border-radius:14px}.admin-nav-brand,.admin-nav-label{display:none}.auth-tab-btn{width:auto;white-space:nowrap;flex:0 0 auto;padding:10px 12px;font-size:10px}.admin-overview-heading{align-items:flex-start}.admin-module-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.admin-module-card{min-height:140px;padding:13px}}
+@media(max-width:420px){.admin-module-grid{grid-template-columns:1fr}.admin-module-card{min-height:118px}}
+
   </style>
 </head>
 <body>
@@ -450,11 +473,15 @@
     </div>
 
     <div class="auth-tabs">
+      <div class="admin-nav-brand"><span class="admin-brand-mark">VP</span><span><b>VESTIFY PRO</b><small>ADMIN CONSOLE</small></span></div>
+      <button id="adminTabOverview" class="auth-tab-btn active" onclick="switchAdminSubView('overview')"><i class="fa-solid fa-gauge-high"></i> Dashboard</button>
+      <div class="admin-nav-label">MANAGEMENT</div>
       <button id="adminTabTracker" class="auth-tab-btn" onclick="switchAdminSubView('tracker')">Live Tracker</button>
       <button id="adminTabDep" class="auth-tab-btn" onclick="switchAdminSubView('deposits')">Transactions</button>
       <button id="adminTabUsers" class="auth-tab-btn" onclick="switchAdminSubView('users')">Users &amp; Codes</button>
       <button id="adminTabNodes" class="auth-tab-btn" onclick="switchAdminSubView('nodes')">Nodes</button>
-      <button id="adminTabGameControl" class="auth-tab-btn active" onclick="switchAdminSubView('gameControl')">Games &amp; Chat</button>
+      <button id="adminTabGameControl" class="auth-tab-btn" onclick="switchAdminSubView('gameControl')"><i class="fa-solid fa-gamepad"></i> Game Controls</button>
+      <button id="adminTabChat" class="auth-tab-btn" onclick="switchAdminSubView('chat')"><i class="fa-solid fa-comments"></i> Community Chat</button>
       <button id="adminTabTickets" class="auth-tab-btn" onclick="switchAdminSubView('tickets')">Tickets</button>
       <button id="adminTabPayments" class="auth-tab-btn" onclick="switchAdminSubView('payments')">Payments</button>
       <button id="adminTabBroadcast" class="auth-tab-btn" onclick="switchAdminSubView('broadcast')">Broadcast</button>
@@ -462,6 +489,8 @@
       <button id="adminTabModernOps" class="auth-tab-btn" onclick="switchAdminSubView('modernOps')" style="color:#38bdf8;">Pro Ops</button>
       <button id="adminTabAnalytics" class="auth-tab-btn" onclick="switchAdminSubView('analytics')">Reports</button>
     </div>
+
+<section id="adminOverviewSection"><div class="admin-overview-heading"><div><span class="admin-eyebrow">CONTROL CENTER</span><h2>Dashboard Overview</h2><p>Your Vestify Pro operations at a glance. Select a module to manage it.</p></div><span class="admin-live-indicator">● ADMIN SESSION ACTIVE</span></div><div class="admin-module-grid"><button class="admin-module-card" onclick="switchAdminSubView('tracker')"><span class="admin-module-icon"><i class="fa-solid fa-signal"></i></span><strong>Live Tracker</strong><small>Online users and activity</small><span class="admin-module-link">Open module <i class="fa-solid fa-arrow-right"></i></span></button><button class="admin-module-card" onclick="switchAdminSubView('deposits')"><span class="admin-module-icon"><i class="fa-solid fa-arrow-right-arrow-left"></i></span><strong>Transactions</strong><small>Deposits and withdrawals</small><span class="admin-module-link">Open module <i class="fa-solid fa-arrow-right"></i></span></button><button class="admin-module-card" onclick="switchAdminSubView('users')"><span class="admin-module-icon"><i class="fa-solid fa-users"></i></span><strong>Users & Codes</strong><small>Accounts and promo codes</small><span class="admin-module-link">Open module <i class="fa-solid fa-arrow-right"></i></span></button><button class="admin-module-card" onclick="switchAdminSubView('nodes')"><span class="admin-module-icon"><i class="fa-solid fa-server"></i></span><strong>Nodes Management</strong><small>Plans and node configuration</small><span class="admin-module-link">Open module <i class="fa-solid fa-arrow-right"></i></span></button><button class="admin-module-card" onclick="switchAdminSubView('gameControl')"><span class="admin-module-icon"><i class="fa-solid fa-gamepad"></i></span><strong>Game Controls</strong><small>Dedicated game settings</small><span class="admin-module-link">Open module <i class="fa-solid fa-arrow-right"></i></span></button><button class="admin-module-card" onclick="switchAdminSubView('chat')"><span class="admin-module-icon"><i class="fa-solid fa-comments"></i></span><strong>Community Chat</strong><small>Messages and moderation</small><span class="admin-module-link">Open module <i class="fa-solid fa-arrow-right"></i></span></button><button class="admin-module-card" onclick="switchAdminSubView('tickets')"><span class="admin-module-icon"><i class="fa-solid fa-ticket"></i></span><strong>Support Tickets</strong><small>Customer support queue</small><span class="admin-module-link">Open module <i class="fa-solid fa-arrow-right"></i></span></button><button class="admin-module-card" onclick="switchAdminSubView('payments')"><span class="admin-module-icon"><i class="fa-solid fa-credit-card"></i></span><strong>Payment Methods</strong><small>Payment configuration</small><span class="admin-module-link">Open module <i class="fa-solid fa-arrow-right"></i></span></button><button class="admin-module-card" onclick="switchAdminSubView('broadcast')"><span class="admin-module-icon"><i class="fa-solid fa-bullhorn"></i></span><strong>Broadcast</strong><small>Official announcements</small><span class="admin-module-link">Open module <i class="fa-solid fa-arrow-right"></i></span></button><button class="admin-module-card" onclick="switchAdminSubView('auditRisk')"><span class="admin-module-icon"><i class="fa-solid fa-shield-halved"></i></span><strong>Audit & Wallet</strong><small>Audit and wallet tools</small><span class="admin-module-link">Open module <i class="fa-solid fa-arrow-right"></i></span></button><button class="admin-module-card" onclick="switchAdminSubView('modernOps')"><span class="admin-module-icon"><i class="fa-solid fa-sliders"></i></span><strong>Pro Ops</strong><small>Operational tools</small><span class="admin-module-link">Open module <i class="fa-solid fa-arrow-right"></i></span></button><button class="admin-module-card" onclick="switchAdminSubView('analytics')"><span class="admin-module-icon"><i class="fa-solid fa-chart-line"></i></span><strong>Reports & Analytics</strong><small>Statistics and summaries</small><span class="admin-module-link">Open module <i class="fa-solid fa-arrow-right"></i></span></button></div></section>
 
     <!-- Live Tracker -->
     <div id="adminTrackerSection" style="display:none;">
@@ -720,7 +749,17 @@
         <div style="margin-top:10px;">
           <label style="color:#f87171; font-size:12px;"><input type="checkbox" id="adminMaintenanceToggle"> Maintenance Mode (Lock App)</label>
         </div>
-        <div style="margin-top:10px; border-top:1px solid var(--border-soft); padding-top:10px;">
+
+      </div>
+
+
+
+      <button type="button" class="btn-primary btn-green" onclick="saveAllUpgradedAdminControls()" style="width:100%; margin-top:6px; padding:13px; font-size:13px;">
+        <i class="fa-solid fa-floppy-disk"></i> Save Game &amp; Tax Settings
+      </button>
+    </div>
+
+<section id="adminChatSection" style="display:none;"><div class="admin-module-intro"><span class="admin-eyebrow">COMMUNITY MANAGEMENT</span><h2>Community Chat</h2><p>Moderation, official announcements and chat access settings are managed independently from games.</p></div>        <div style="margin-top:10px; border-top:1px solid var(--border-soft); padding-top:10px;">
           <label style="font-size:11px; color:#94a3b8;">Community Chat Mode &amp; Pinned Message:</label>
           <select id="adminChatPermissionMode" class="modal-select">
             <option value="admin_only">Admin Only Announcements</option>
@@ -731,10 +770,7 @@
             <input type="text" id="adminDirectChatMsgInput" class="modal-input" style="margin-top:0;" placeholder="Send Official Admin Chat Message...">
             <button type="button" class="btn-primary" onclick="sendOfficialAdminChat()">Send</button>
           </div>
-        </div>
-      </div>
-
-      <!-- Dedicated community chat moderation: isolated from game, wallet and payment controls. -->
+        </div>      <!-- Dedicated community chat moderation: isolated from game, wallet and payment controls. -->
       <div class="game-ctrl-card" id="adminCommunityChatManager">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
           <div><b style="font-size:13px;color:#38bdf8;"><i class="fa-solid fa-comments"></i> COMMUNITY CHAT MANAGER</b><p style="font-size:10px;color:#94a3b8;margin-top:3px;">Live messages, search, reactions, pinning and moderation</p></div>
@@ -754,12 +790,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 0 7px;"><b style="font-size:11px;color:#cbd5e1;">LIVE MESSAGE FEED</b><div style="display:flex;gap:5px;"><button type="button" class="btn-primary btn-red" onclick="adminChatUnpinMessage()" style="padding:6px 9px;font-size:10px;">Unpin</button><button type="button" class="btn-primary" onclick="refreshAdminCommunityChat()" style="padding:6px 9px;font-size:10px;"><i class="fa-solid fa-rotate"></i> Refresh</button></div></div>
         <div id="adminCommunityChatFeed" aria-live="polite" style="display:flex;flex-direction:column;gap:8px;max-height:560px;overflow:auto;padding:2px;">Connecting to community chat...</div>
         <p style="font-size:10px;color:#64748b;margin-top:8px;">Pinning updates the existing user-facing pinned announcement. Deleting removes that message from the shared chat for everyone.</p>
-      </div>
-
-      <button type="button" class="btn-primary btn-green" onclick="saveAllUpgradedAdminControls()" style="width:100%; margin-top:6px; padding:13px; font-size:13px;">
-        <i class="fa-solid fa-floppy-disk"></i> Save All Persistent Game, Tax &amp; Chat Settings
-      </button>
-    </div>
+      </div><button type="button" class="btn-primary btn-green" onclick="adminSaveChatSettings()" style="width:100%;margin-top:8px;padding:12px;"><i class="fa-solid fa-floppy-disk"></i> Save Chat Settings</button></section>
 
     <!-- Tickets -->
     <div id="adminTicketsSection" style="display:none;">
@@ -1144,11 +1175,13 @@
     window.switchAdminSubView = function(tab) {
       refreshSessionActivity();
       const map = {
+        overview: ["adminTabOverview", "adminOverviewSection"],
         tracker: ["adminTabTracker", "adminTrackerSection"],
         deposits: ["adminTabDep", "adminDepositsSection"],
         users: ["adminTabUsers", "adminUsersSection"],
         nodes: ["adminTabNodes", "adminNodesSection"],
         gameControl: ["adminTabGameControl", "adminGameControlSection"],
+        chat: ["adminTabChat", "adminChatSection"],
         tickets: ["adminTabTickets", "adminTicketsSection"],
         payments: ["adminTabPayments", "adminPaymentsSection"],
         broadcast: ["adminTabBroadcast", "adminBroadcastSection"],
@@ -1837,6 +1870,18 @@
         triggerToastDisplay("Error saving settings.");
         console.error(err);
       });
+    };
+
+    window.adminSaveChatSettings = function() {
+      refreshSessionActivity();
+      db.collection("system_settings").doc("chat_config").set({
+        mode: document.getElementById("adminChatPermissionMode").value,
+        pinnedMessage: document.getElementById("adminPinnedChatInput").value.trim(),
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true }).then(() => {
+        triggerToastDisplay("Community chat settings saved!");
+        logAdminAction("Saved community chat settings");
+      }).catch(err => { console.error(err); triggerToastDisplay("Unable to save chat settings."); });
     };
 
     window.sendOfficialAdminChat = function() {
