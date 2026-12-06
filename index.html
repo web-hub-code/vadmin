@@ -95,6 +95,23 @@
       gap: 9px;
       transition: background 0.2s, transform 0.1s;
     }
+    .admin-chat-stat { background:rgba(14,165,233,.08);border:1px solid rgba(56,189,248,.18);border-radius:11px;padding:9px;min-width:0; }
+    .admin-chat-stat b { display:block;font-size:18px;color:#7dd3fc;line-height:1.2; }
+    .admin-chat-stat span { display:block;font-size:8px;letter-spacing:.08em;color:#94a3b8;font-weight:800;margin-top:4px; }
+    .admin-chat-message { background:rgba(255,255,255,.035);border:1px solid rgba(148,163,184,.16);border-radius:13px;padding:11px;min-width:0; }
+    .admin-chat-message.admin-post { border-color:rgba(56,189,248,.28);background:rgba(14,165,233,.07); }
+    .admin-chat-message-top { display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;font-size:11px; }
+    .admin-chat-message-top time { color:#94a3b8;font-size:9px; }
+    .admin-chat-role,.admin-chat-member { display:inline-block;font-size:8px;font-weight:800;padding:2px 6px;border-radius:999px;background:rgba(245,158,11,.18);color:#fbbf24; }
+    .admin-chat-member { background:rgba(148,163,184,.12);color:#cbd5e1; }
+    .admin-chat-message-text { white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.5;color:#e2e8f0;margin:8px 0; }
+    .admin-chat-reactions-row { display:flex;flex-wrap:wrap;gap:5px; }
+    .admin-chat-reaction { border:1px solid rgba(56,189,248,.2);border-radius:999px;padding:3px 7px;font-size:10px;color:#cbd5e1; }
+    .admin-chat-actions { display:flex;flex-wrap:wrap;gap:5px;margin-top:9px;padding-top:8px;border-top:1px solid rgba(148,163,184,.12); }
+    .admin-chat-actions button { border:1px solid rgba(148,163,184,.2);background:rgba(255,255,255,.04);color:#cbd5e1;border-radius:8px;padding:6px 8px;font-size:9px;font-weight:700;cursor:pointer; }
+    .admin-chat-actions button.is-pinned { color:#fbbf24;border-color:rgba(245,158,11,.35); }
+    .admin-chat-actions button.delete-action { color:#f87171;border-color:rgba(248,113,113,.25); }
+    @media(max-width:520px) { #adminCommunityChatManager { padding:11px !important; } .admin-chat-actions button { flex:1 1 calc(50% - 5px); } .admin-chat-message-top { gap:4px; } }
     .btn-google:hover { background: #f1f5f9; }
     .btn-google:active { transform: scale(0.99); }
     .auth-tabs {
@@ -540,6 +557,28 @@
         </div>
       </div>
 
+      <!-- Dedicated community chat moderation: isolated from game, wallet and payment controls. -->
+      <div class="game-ctrl-card" id="adminCommunityChatManager">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div><b style="font-size:13px;color:#38bdf8;"><i class="fa-solid fa-comments"></i> COMMUNITY CHAT MANAGER</b><p style="font-size:10px;color:#94a3b8;margin-top:3px;">Live messages, search, reactions, pinning and moderation</p></div>
+          <span id="adminChatLiveStatus" style="font-size:10px;color:#10b981;font-weight:800;">● CONNECTING</span>
+        </div>
+        <div id="adminChatStats" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:12px;">
+          <div class="admin-chat-stat"><b id="adminChatStatMessages">—</b><span>MESSAGES</span></div>
+          <div class="admin-chat-stat"><b id="adminChatStatMembers">—</b><span>MEMBERS</span></div>
+          <div class="admin-chat-stat"><b id="adminChatStatReactions">—</b><span>REACTIONS</span></div>
+        </div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:12px;">
+          <input id="adminChatSearchInput" class="modal-input" type="search" placeholder="Search messages or usernames..." oninput="renderAdminCommunityChat()" style="flex:1;min-width:170px;margin-top:0;">
+          <select id="adminChatFilterSelect" class="modal-select" onchange="renderAdminCommunityChat()" style="width:auto;min-width:125px;margin-top:0;">
+            <option value="all">All messages</option><option value="members">Members only</option><option value="admin">Admin posts</option><option value="pinned">Pinned message</option>
+          </select>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 0 7px;"><b style="font-size:11px;color:#cbd5e1;">LIVE MESSAGE FEED</b><button type="button" class="btn-primary" onclick="refreshAdminCommunityChat()" style="padding:6px 9px;font-size:10px;"><i class="fa-solid fa-rotate"></i> Refresh</button></div>
+        <div id="adminCommunityChatFeed" aria-live="polite" style="display:flex;flex-direction:column;gap:8px;max-height:560px;overflow:auto;padding:2px;">Connecting to community chat...</div>
+        <p style="font-size:10px;color:#64748b;margin-top:8px;">Pinning updates the existing user-facing pinned announcement. Deleting removes that message from the shared chat for everyone.</p>
+      </div>
+
       <button type="button" class="btn-primary btn-green" onclick="saveAllUpgradedAdminControls()" style="width:100%; margin-top:6px; padding:13px; font-size:13px;">
         <i class="fa-solid fa-floppy-disk"></i> Save All Persistent Game, Tax &amp; Chat Settings
       </button>
@@ -644,6 +683,9 @@
     let sessionWatchInterval = null;
     let streamsInitialized = false;
     let unsubscribers = [];
+    let adminCommunityChatCache = [];
+    let adminCommunityChatPinnedText = "";
+    let adminCommunityChatUnsubscribe = null;
 
     let paymentGatewayMerchantConfig = {
       EasyPaisa: { number: "03379827882", title: "EasyPaisa Account" },
@@ -964,6 +1006,102 @@
         return date && !isNaN(date.getTime()) ? date.toLocaleString() : "Time unavailable";
       } catch (_) { return "Time unavailable"; }
     }
+    function renderAdminCommunityChat() {
+      const feed = document.getElementById("adminCommunityChatFeed");
+      if (!feed) return;
+      const query = (document.getElementById("adminChatSearchInput")?.value || "").trim().toLowerCase();
+      const filter = document.getElementById("adminChatFilterSelect")?.value || "all";
+      const pinnedText = String(adminCommunityChatPinnedText || "").trim();
+      const rows = adminCommunityChatCache.filter(item => {
+        const d = item.data || {}, text = String(d.text || ""), sender = String(d.senderName || "Member");
+        const matchesSearch = !query || (text + " " + sender).toLowerCase().includes(query);
+        const matchesFilter = filter === "admin" ? !!d.isAdmin : filter === "members" ? !d.isAdmin : filter === "pinned" ? (!!d.isPinned || (!!pinnedText && text === pinnedText)) : true;
+        return matchesSearch && matchesFilter;
+      });
+      const memberIds = new Set(adminCommunityChatCache.filter(x => !(x.data || {}).isAdmin).map(x => (x.data || {}).senderUid).filter(Boolean));
+      const reactionTotal = adminCommunityChatCache.reduce((sum,x) => sum + Object.values((x.data || {}).reactions || {}).reduce((n,v) => n + (Number(v) || 0),0),0);
+      document.getElementById("adminChatStatMessages").textContent = adminCommunityChatCache.length;
+      document.getElementById("adminChatStatMembers").textContent = memberIds.size;
+      document.getElementById("adminChatStatReactions").textContent = reactionTotal;
+      if (!rows.length) { feed.innerHTML = '<p style="padding:18px;text-align:center;color:#94a3b8;font-size:11px;">No matching community messages.</p>'; return; }
+      feed.innerHTML = rows.map(item => {
+        const d = item.data || {}, reactions = d.reactions || {}, stamp = adminTransactionDate(d.timestamp);
+        const isPinned = !!d.isPinned || (!!pinnedText && String(d.text || "") === pinnedText);
+        const safeId = escapeHtml(item.id);
+        const reactionHtml = ["🔥","❤️","🚀","👍","😂"].map(emoji => '<span class="admin-chat-reaction">' + emoji + ' ' + (Number(reactions[emoji]) || 0) + '</span>').join("");
+        return '<article class="admin-chat-message ' + (d.isAdmin ? 'admin-post' : '') + '">' +
+          '<div class="admin-chat-message-top"><div><b>' + escapeHtml(d.senderName || "Member") + '</b> ' + (d.isAdmin ? '<span class="admin-chat-role">OFFICIAL ADMIN</span>' : '<span class="admin-chat-member">MEMBER</span>') + '</div><time>' + escapeHtml(stamp) + '</time></div>' +
+          '<p class="admin-chat-message-text">' + escapeHtml(d.text || "") + '</p><div class="admin-chat-reactions-row">' + reactionHtml + '</div>' +
+          '<div class="admin-chat-actions"><button type="button" onclick="adminChatQuoteMessage(\'' + safeId + '\')"><i class="fa-solid fa-reply"></i> Reply</button>' +
+          '<button type="button" onclick="adminChatCopyMessage(\'' + safeId + '\')"><i class="fa-regular fa-copy"></i> Copy</button>' +
+          '<button type="button" class="' + (isPinned ? 'is-pinned' : '') + '" onclick="adminChatPinMessage(\'' + safeId + '\')"><i class="fa-solid fa-thumbtack"></i> ' + (isPinned ? 'Pinned' : 'Pin') + '</button>' +
+          '<button type="button" class="delete-action" onclick="adminChatDeleteMessage(\'' + safeId + '\')"><i class="fa-solid fa-trash"></i> Delete</button></div></article>';
+      }).join("");
+    }
+
+    window.refreshAdminCommunityChat = function() {
+      if (typeof adminCommunityChatUnsubscribe === "function") { try { adminCommunityChatUnsubscribe(); } catch (_) {} }
+      adminCommunityChatUnsubscribe = db.collection("community_chat").orderBy("timestamp","desc").limit(100).onSnapshot(snap => {
+        adminCommunityChatCache = [];
+        snap.forEach(doc => adminCommunityChatCache.push({id:doc.id,data:doc.data() || {}}));
+        const status = document.getElementById("adminChatLiveStatus");
+        if (status) { status.textContent = "● LIVE"; status.style.color = "#10b981"; }
+        renderAdminCommunityChat();
+      }, err => {
+        console.error("Admin community chat listener:",err);
+        const status = document.getElementById("adminChatLiveStatus");
+        if (status) { status.textContent = "● CONNECTION ERROR"; status.style.color = "#f87171"; }
+        const target = document.getElementById("adminCommunityChatFeed");
+        if (target) target.textContent = "Unable to load chat messages. Check Firestore access and connection.";
+      });
+    };
+
+    window.adminChatQuoteMessage = function(id) {
+      const item = adminCommunityChatCache.find(x => x.id === id);
+      if (!item) return;
+      const input = document.getElementById("adminDirectChatMsgInput");
+      if (!input) return;
+      input.value = "@" + String((item.data || {}).senderName || "Member") + " ";
+      input.focus(); input.scrollIntoView({behavior:"smooth",block:"center"});
+    };
+
+    window.adminChatCopyMessage = async function(id) {
+      const item = adminCommunityChatCache.find(x => x.id === id);
+      if (!item) return;
+      const value = String((item.data || {}).text || "");
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(value);
+        else { const temp=document.createElement("textarea"); temp.value=value; document.body.appendChild(temp); temp.select(); document.execCommand("copy"); temp.remove(); }
+        triggerToastDisplay("Message copied.");
+      } catch (_) { triggerToastDisplay("Could not copy this message."); }
+    };
+
+    window.adminChatPinMessage = function(id) {
+      refreshSessionActivity();
+      const item = adminCommunityChatCache.find(x => x.id === id);
+      if (!item) return;
+      const text = String((item.data || {}).text || "").trim();
+      if (!text) return triggerToastDisplay("This message has no text to pin.");
+      if (!confirm("Pin this message for all users in Community Chat?")) return;
+      db.collection("system_settings").doc("chat_config").set({
+        pinnedMessage:text,pinnedMessageId:id,pinnedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+      },{merge:true}).then(() => {
+        adminCommunityChatPinnedText = text;
+        const input=document.getElementById("adminPinnedChatInput"); if(input) input.value=text;
+        renderAdminCommunityChat(); triggerToastDisplay("Message pinned for users.");
+        logAdminAction("Pinned community chat message: " + id);
+      }).catch(err => { console.error(err); triggerToastDisplay("Unable to pin message."); });
+    };
+
+    window.adminChatDeleteMessage = function(id) {
+      refreshSessionActivity();
+      if (!adminCommunityChatCache.some(x => x.id === id)) return;
+      if (!confirm("Delete this message for everyone? This cannot be undone.")) return;
+      db.collection("community_chat").doc(id).delete().then(() => {
+        triggerToastDisplay("Community message deleted."); logAdminAction("Deleted community chat message: " + id);
+      }).catch(err => { console.error(err); triggerToastDisplay("Unable to delete message."); });
+    };
+
     function renderAdminPendingDeposits() {
       const target = document.getElementById("adminPendingDepositsTrack");
       if (!target) return;
@@ -1137,9 +1275,18 @@
           if (!doc.exists) return;
           const c = doc.data();
           if (c.mode) document.getElementById("adminChatPermissionMode").value = c.mode;
-          if (typeof c.pinnedMessage === "string") document.getElementById("adminPinnedChatInput").value = c.pinnedMessage;
+          if (typeof c.pinnedMessage === "string") {
+            document.getElementById("adminPinnedChatInput").value = c.pinnedMessage;
+            adminCommunityChatPinnedText = c.pinnedMessage;
+            renderAdminCommunityChat();
+          }
         }, err => console.error("Chat config listener:", err))
       );
+
+      if (typeof adminCommunityChatUnsubscribe !== "function") {
+        refreshAdminCommunityChat();
+        unsubscribers.push(() => { if (typeof adminCommunityChatUnsubscribe === "function") { adminCommunityChatUnsubscribe(); adminCommunityChatUnsubscribe = null; } });
+      }
 
       // Live approved deposits total
       unsubscribers.push(
