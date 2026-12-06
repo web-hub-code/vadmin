@@ -107,6 +107,10 @@
     .admin-chat-message-text { white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.5;color:#e2e8f0;margin:8px 0; }
     .admin-chat-reactions-row { display:flex;flex-wrap:wrap;gap:5px; }
     .admin-chat-reaction { border:1px solid rgba(56,189,248,.2);border-radius:999px;padding:3px 7px;font-size:10px;color:#cbd5e1; }
+    .admin-chat-admin-reactions { display:flex;flex-wrap:wrap;gap:5px;margin-top:5px; }
+    .admin-chat-admin-reaction { border:1px solid rgba(245,158,11,.32);background:rgba(245,158,11,.08);border-radius:999px;padding:3px 7px;font-size:10px;color:#fcd34d; }
+    .admin-chat-react-tools { display:flex;flex-wrap:wrap;gap:5px;margin-top:7px; }
+    .admin-chat-react-tools button { border:1px solid rgba(245,158,11,.28);background:rgba(245,158,11,.07);color:#fde68a;border-radius:8px;padding:5px 8px;font-size:11px;cursor:pointer; }
     .admin-chat-actions { display:flex;flex-wrap:wrap;gap:5px;margin-top:9px;padding-top:8px;border-top:1px solid rgba(148,163,184,.12); }
     .admin-chat-actions button { border:1px solid rgba(148,163,184,.2);background:rgba(255,255,255,.04);color:#cbd5e1;border-radius:8px;padding:6px 8px;font-size:9px;font-weight:700;cursor:pointer; }
     .admin-chat-actions button.is-pinned { color:#fbbf24;border-color:rgba(245,158,11,.35); }
@@ -1239,19 +1243,28 @@
         return matchesSearch && matchesFilter;
       });
       const memberIds = new Set(adminCommunityChatCache.filter(x => !(x.data || {}).isAdmin).map(x => (x.data || {}).senderUid).filter(Boolean));
-      const reactionTotal = adminCommunityChatCache.reduce((sum,x) => sum + Object.values((x.data || {}).reactions || {}).reduce((n,v) => n + (Number(v) || 0),0),0);
+      const reactionTotal = adminCommunityChatCache.reduce((sum,x) => {
+        const d=x.data || {};
+        return sum + Object.values(d.reactions || {}).reduce((n,v) => n + (Number(v) || 0),0)
+          + Object.values(d.adminReactions || {}).reduce((n,v) => n + (Number(v) || 0),0);
+      },0);
       document.getElementById("adminChatStatMessages").textContent = adminCommunityChatCache.length;
       document.getElementById("adminChatStatMembers").textContent = memberIds.size;
       document.getElementById("adminChatStatReactions").textContent = reactionTotal;
       if (!rows.length) { feed.innerHTML = '<p style="padding:18px;text-align:center;color:#94a3b8;font-size:11px;">No matching community messages.</p>'; return; }
       feed.innerHTML = rows.map(item => {
-        const d = item.data || {}, reactions = d.reactions || {}, stamp = adminTransactionDate(d.timestamp);
+        const d = item.data || {}, reactions = d.reactions || {}, adminReactions = d.adminReactions || {}, stamp = adminTransactionDate(d.timestamp);
         const isPinned = !!d.isPinned || (!!adminCommunityChatPinnedId && item.id === adminCommunityChatPinnedId) || (!!pinnedText && String(d.text || "") === pinnedText);
         const safeId = escapeHtml(item.id);
-        const reactionHtml = ["🔥","❤️","🚀","👍","😂"].map(emoji => '<span class="admin-chat-reaction">' + emoji + ' ' + (Number(reactions[emoji]) || 0) + '</span>').join("");
+        const emojis = ["🔥","❤️","🚀","👍","😂"];
+        const reactionHtml = emojis.map(emoji => '<span class="admin-chat-reaction">' + emoji + ' ' + (Number(reactions[emoji]) || 0) + '</span>').join("");
+        const adminReactionHtml = emojis.filter(emoji => Number(adminReactions[emoji]) > 0).map(emoji => '<span class="admin-chat-admin-reaction">Admin ' + emoji + ' ' + Number(adminReactions[emoji]) + '</span>').join("");
+        const adminReactButtons = emojis.map((emoji,index) => '<button type="button" data-admin-react="' + index + '" data-message-id="' + safeId + '" aria-label="Add admin ' + emoji + ' reaction">' + emoji + ' +1</button>').join("");
         return '<article class="admin-chat-message ' + (d.isAdmin ? 'admin-post' : '') + '">' +
           '<div class="admin-chat-message-top"><div><b>' + escapeHtml(d.senderName || "Member") + '</b> ' + (d.isAdmin ? '<span class="admin-chat-role">OFFICIAL ADMIN</span>' : '<span class="admin-chat-member">MEMBER</span>') + '</div><time>' + escapeHtml(stamp) + '</time></div>' +
           '<p class="admin-chat-message-text">' + escapeHtml(d.text || "") + '</p><div class="admin-chat-reactions-row">' + reactionHtml + '</div>' +
+          (adminReactionHtml ? '<div class="admin-chat-admin-reactions" aria-label="Admin reactions">' + adminReactionHtml + '</div>' : '') +
+          '<div class="admin-chat-react-tools" aria-label="Add separate admin reaction">' + adminReactButtons + '</div>' +
           '<div class="admin-chat-actions"><button type="button" onclick="adminChatQuoteMessage(\'' + safeId + '\')"><i class="fa-solid fa-reply"></i> Reply</button>' +
           '<button type="button" onclick="adminChatCopyMessage(\'' + safeId + '\')"><i class="fa-regular fa-copy"></i> Copy</button>' +
           '<button type="button" class="' + (isPinned ? 'is-pinned' : '') + '" onclick="adminChatPinMessage(\'' + safeId + '\')"><i class="fa-solid fa-thumbtack"></i> ' + (isPinned ? 'Pinned' : 'Pin') + '</button>' +
@@ -1259,7 +1272,39 @@
       }).join("");
     }
 
+    // Admin reactions are stored separately from member reactions and never consume a member's one-reaction allowance.
+    window.adminChatAddReaction = function(id, emojiIndex) {
+      refreshSessionActivity();
+      if (!auth.currentUser) return triggerToastDisplay("Admin session required.");
+      const emojis = ["🔥","❤️","🚀","👍","😂"];
+      const emoji = emojis[Number(emojiIndex)];
+      if (!emoji || !adminCommunityChatCache.some(item => item.id === id)) return;
+      const messageRef = db.collection("community_chat").doc(id);
+      db.runTransaction(async transaction => {
+        const snap = await transaction.get(messageRef);
+        if (!snap.exists) throw new Error("MESSAGE_NOT_FOUND");
+        const data = snap.data() || {};
+        const next = { ...(data.adminReactions || {}) };
+        next[emoji] = (Number(next[emoji]) || 0) + 1;
+        transaction.update(messageRef, { adminReactions: next });
+      }).then(() => {
+        logAdminAction("Added admin " + emoji + " reaction to community message " + id);
+      }).catch(err => {
+        console.error("Admin chat reaction:",err);
+        triggerToastDisplay(err.message === "MESSAGE_NOT_FOUND" ? "Message no longer exists." : "Unable to save admin reaction.");
+      });
+    };
+
     window.refreshAdminCommunityChat = function() {
+      const feed = document.getElementById("adminCommunityChatFeed");
+      if (feed && feed.dataset.adminReactionHandlerAttached !== "true") {
+        feed.dataset.adminReactionHandlerAttached = "true";
+        feed.addEventListener("click", event => {
+          const button = event.target.closest("button[data-admin-react][data-message-id]");
+          if (!button || !feed.contains(button)) return;
+          window.adminChatAddReaction(button.dataset.messageId, button.dataset.adminReact);
+        });
+      }
       if (typeof adminCommunityChatUnsubscribe === "function") { try { adminCommunityChatUnsubscribe(); } catch (_) {} }
       adminCommunityChatUnsubscribe = db.collection("community_chat").orderBy("timestamp","desc").limit(100).onSnapshot(snap => {
         adminCommunityChatCache = [];
