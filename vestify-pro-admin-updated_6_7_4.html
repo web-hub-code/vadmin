@@ -1,0 +1,2549 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vestify Pro — Secure Super Admin Control Panel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+  <style>
+    :root {
+      --bg-main: #030b17;
+      --bg-card: #071326;
+      --bg-card-2: #0c1d38;
+      --border-soft: rgba(56, 189, 248, 0.22);
+      --accent: #0ea5e9;
+      --accent-bright: #38bdf8;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --rose: #ef4444;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+    body {
+      background:
+        radial-gradient(circle at 12% 8%, rgba(14, 165, 233, 0.14), transparent 42%),
+        radial-gradient(circle at 88% 15%, rgba(16, 185, 129, 0.08), transparent 45%),
+        var(--bg-main);
+      color: var(--text-main);
+      min-height: 100vh;
+      padding: 16px;
+    }
+    .admin-shell {
+      max-width: 940px;
+      margin: 0 auto;
+      background: rgba(7, 19, 38, 0.94);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--border-soft);
+      border-radius: 24px;
+      padding: 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    .login-box {
+      max-width: 440px;
+      margin: 36px auto;
+      text-align: center;
+    }
+    .modal-input, .modal-select {
+      width: 100%;
+      background: rgba(3, 13, 28, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      color: #fff;
+      padding: 11px 13px;
+      border-radius: 12px;
+      font-size: 12px;
+      margin-top: 8px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .modal-input:focus, .modal-select:focus { border-color: var(--accent-bright); }
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-weight: 800;
+      cursor: pointer;
+      font-size: 12px;
+      transition: filter 0.2s, transform 0.1s;
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-primary:active { transform: scale(0.98); }
+    .btn-green { background: linear-gradient(135deg, #10b981, #059669); color: #fff; }
+    .btn-red { background: linear-gradient(135deg, #ef4444, #b91c1c); color: #fff; }
+    .btn-gold { background: linear-gradient(135deg, #f59e0b, #d97706); color: #090d16; }
+    .btn-google {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: #ffffff;
+      color: #0f172a;
+      font-weight: 800;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      transition: background 0.2s, transform 0.1s;
+    }
+    .admin-chat-stat { background:rgba(14,165,233,.08);border:1px solid rgba(56,189,248,.18);border-radius:11px;padding:9px;min-width:0; }
+    .admin-chat-stat b { display:block;font-size:18px;color:#7dd3fc;line-height:1.2; }
+    .admin-chat-stat span { display:block;font-size:8px;letter-spacing:.08em;color:#94a3b8;font-weight:800;margin-top:4px; }
+    .admin-chat-message { background:rgba(255,255,255,.035);border:1px solid rgba(148,163,184,.16);border-radius:13px;padding:11px;min-width:0; }
+    .admin-chat-message.admin-post { border-color:rgba(56,189,248,.28);background:rgba(14,165,233,.07); }
+    .admin-chat-message-top { display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;font-size:11px; }
+    .admin-chat-message-top time { color:#94a3b8;font-size:9px; }
+    .admin-chat-role,.admin-chat-member { display:inline-block;font-size:8px;font-weight:800;padding:2px 6px;border-radius:999px;background:rgba(245,158,11,.18);color:#fbbf24; }
+    .admin-chat-member { background:rgba(148,163,184,.12);color:#cbd5e1; }
+    .admin-chat-message-text { white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.5;color:#e2e8f0;margin:8px 0; }
+    .admin-chat-reactions-row { display:flex;flex-wrap:wrap;gap:5px; }
+    .admin-chat-reaction { border:1px solid rgba(56,189,248,.2);border-radius:999px;padding:3px 7px;font-size:10px;color:#cbd5e1; }
+    .admin-chat-admin-reactions { display:flex;flex-wrap:wrap;gap:5px;margin-top:5px; }
+    .admin-chat-admin-reaction { border:1px solid rgba(245,158,11,.32);background:rgba(245,158,11,.08);border-radius:999px;padding:3px 7px;font-size:10px;color:#fcd34d; }
+    .admin-chat-react-tools { display:flex;flex-wrap:wrap;gap:7px;margin-top:7px;align-items:center; }
+    .admin-chat-react-tool { display:flex;align-items:center;gap:4px;padding:4px 6px;border:1px solid rgba(245,158,11,.20);background:rgba(245,158,11,.045);border-radius:9px; }
+    .admin-chat-react-tool span { font-size:12px; }
+    .admin-chat-react-tool input { width:58px;min-width:0;padding:5px 4px;border:1px solid rgba(148,163,184,.28);border-radius:6px;background:#071326;color:#f8fafc;font-size:11px;text-align:center; }
+    .admin-chat-react-tool button { border:1px solid rgba(245,158,11,.28);background:rgba(245,158,11,.12);color:#fde68a;border-radius:7px;padding:5px 7px;font-size:10px;font-weight:700;cursor:pointer; }
+    .admin-chat-actions { display:flex;flex-wrap:wrap;gap:5px;margin-top:9px;padding-top:8px;border-top:1px solid rgba(148,163,184,.12); }
+    .admin-chat-actions button { border:1px solid rgba(148,163,184,.2);background:rgba(255,255,255,.04);color:#cbd5e1;border-radius:8px;padding:6px 8px;font-size:9px;font-weight:700;cursor:pointer; }
+    .admin-chat-actions button.is-pinned { color:#fbbf24;border-color:rgba(245,158,11,.35); }
+    .admin-chat-actions button.delete-action { color:#f87171;border-color:rgba(248,113,113,.25); }
+    @media(max-width:520px) { #adminCommunityChatManager { padding:11px !important; } .admin-chat-actions button { flex:1 1 calc(50% - 5px); } .admin-chat-message-top { gap:4px; } }
+    .admin-promo-card { background:rgba(255,255,255,.035);border:1px solid rgba(56,189,248,.16);border-radius:12px;padding:10px;min-width:0; }
+    .admin-promo-head { display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap; }
+    .admin-promo-head>div { display:flex;align-items:center;gap:7px;flex-wrap:wrap; }
+    .admin-promo-amount { color:#34d399;font-size:13px; }
+    .admin-promo-status { font-size:8px;font-weight:800;letter-spacing:.05em;border-radius:999px;padding:3px 7px; }
+    .admin-promo-status.active { background:rgba(16,185,129,.13);color:#34d399; }
+    .admin-promo-status.disabled { background:rgba(248,113,113,.12);color:#f87171; }
+    .admin-promo-meta { color:#94a3b8;font-size:10px;margin-top:6px;overflow-wrap:anywhere; }
+    .admin-promo-actions { display:flex;gap:6px;flex-wrap:wrap;margin-top:9px; }
+    .admin-promo-actions button { border:1px solid rgba(56,189,248,.2);background:rgba(14,165,233,.08);color:#bae6fd;border-radius:8px;padding:6px 9px;font-size:10px;font-weight:700;cursor:pointer; }
+    .admin-promo-actions button.danger { color:#fca5a5;border-color:rgba(248,113,113,.25);background:rgba(248,113,113,.06); }
+    @media(max-width:520px) { .admin-promo-actions button { flex:1 1 28%; } }
+    .btn-google:hover { background: #f1f5f9; }
+    .btn-google:active { transform: scale(0.99); }
+    .auth-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.03);
+      padding: 6px;
+      border-radius: 14px;
+      margin-bottom: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .auth-tab-btn {
+      flex: 1 1 auto;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .auth-tab-btn.active { background: linear-gradient(135deg, #0ea5e9, #0284c7); color: #fff; }
+    .game-ctrl-card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .game-ctrl-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      padding-bottom: 8px;
+    }
+    .vp-sticky-badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+    .vp-mode-win { background: rgba(16, 185, 129, 0.2); color: #10b981; border: 1px solid #10b981; }
+    .vp-mode-lose { background: rgba(239, 68, 68, 0.2); color: #ef4444; border: 1px solid #ef4444; }
+    .vp-mode-auto { background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid #38bdf8; }
+    .sticky-3-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+    .sticky-btn {
+      padding: 8px 6px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.04);
+      color: #e2e8f0;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .sticky-btn.active-lose { background: rgba(239, 68, 68, 0.25); border-color: #ef4444; color: #fca5a5; }
+    .sticky-btn.active-win { background: rgba(16, 185, 129, 0.25); border-color: #10b981; color: #6ee7b7; }
+    .sticky-btn.active-auto { background: rgba(56, 189, 248, 0.25); border-color: #38bdf8; color: #7dd3fc; }
+    .vp-admin-quick-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .vp-admin-action-btn {
+      background: rgba(14, 165, 233, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #e2e8f0;
+      border-radius: 12px;
+      padding: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .security-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: #6ee7b7;
+      font-weight: 700;
+    }
+    .vp-pro-hist { max-height: 180px; overflow-y: auto; font-size: 11px; color: #cbd5e1; }
+    .status-banner {
+      font-size: 11px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      margin-bottom: 10px;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      color: #a7f3d0;
+    }
+    @media (max-width: 600px) { .grid-2 { grid-template-columns: 1fr; } }
+    #rewardToast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(90px);
+      background: #0ea5e9;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      z-index: 99999;
+      transition: 0.25s;
+      opacity: 0;
+    }
+    #rewardToast.toast-show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+    /* Modern VAdmin visual refresh — presentation only */
+    :root {
+      --bg-main:#050b16;
+      --bg-card:#0b1729;
+      --bg-card-2:#101f34;
+      --border-soft:rgba(91,170,235,.20);
+      --accent:#2698f3;
+      --accent-bright:#62c2ff;
+      --text-main:#f4f8ff;
+      --text-muted:#9aabc2;
+    }
+    html { scroll-behavior:smooth; }
+    body {
+      padding:clamp(10px,2.4vw,28px);
+      background:
+        radial-gradient(ellipse at 8% 0%,rgba(30,144,255,.16),transparent 36%),
+        radial-gradient(ellipse at 94% 8%,rgba(20,184,166,.09),transparent 32%),
+        #050b16;
+      letter-spacing:.005em;
+    }
+    .admin-shell {
+      width:min(100%,1180px);
+      max-width:1180px;
+      padding:clamp(16px,2.7vw,30px);
+      border:1px solid rgba(110,180,240,.2);
+      border-radius:26px;
+      background:linear-gradient(145deg,rgba(12,27,48,.97),rgba(7,17,32,.98));
+      box-shadow:0 24px 70px rgba(0,0,0,.42),inset 0 1px rgba(255,255,255,.035);
+    }
+    .admin-shell.login-box {
+      max-width: 440px;
+      width: min(100%, 440px);
+      margin: 36px auto;
+      padding: 24px;
+      text-align: center;
+    }
+    #adminDashboardShell > div:first-child {
+      padding:4px 0 20px !important;
+      margin-bottom:20px !important;
+      border-bottom-color:rgba(148,183,220,.16) !important;
+      gap:16px !important;
+    }
+    #adminDashboardShell h3 {
+      font-size:clamp(19px,2.4vw,25px) !important;
+      letter-spacing:-.04em;
+    }
+    #loggedAdminBadge { font-size:12px !important; }
+    .auth-tabs {
+      display:grid;
+      grid-template-columns:repeat(auto-fit,minmax(145px,1fr));
+      gap:9px;
+      padding:10px;
+      margin-bottom:22px;
+      border-radius:20px;
+      background:rgba(3,10,22,.62);
+      border:1px solid rgba(148,183,220,.13);
+    }
+    .auth-tab-btn {
+      min-height:44px;
+      padding:11px 12px;
+      border:1px solid transparent;
+      border-radius:13px;
+      background:rgba(255,255,255,.025);
+      color:#a9b8cc;
+      font-size:12px;
+      font-weight:750;
+      transition:background .2s,border-color .2s,color .2s,transform .2s;
+    }
+    .auth-tab-btn:hover {
+      color:#eaf6ff;
+      background:rgba(56,146,220,.10);
+      border-color:rgba(96,165,250,.18);
+      transform:translateY(-1px);
+    }
+    .auth-tab-btn.active {
+      color:#fff;
+      background:linear-gradient(135deg,#168ee5,#0875c7);
+      border-color:rgba(125,211,252,.36);
+      box-shadow:0 7px 18px rgba(2,132,199,.22);
+    }
+    #adminDashboardShell h5 {
+      font-size:15px !important;
+      font-weight:800;
+      letter-spacing:-.02em;
+      margin-bottom:13px !important;
+    }
+    #adminLiveTrackerFeed > *, #adminPendingDepositsTrack > *,
+    #adminPendingWithdrawalsTrack > *, #adminUsersTrack > * {
+      border:1px solid rgba(148,183,220,.12);
+      border-radius:15px !important;
+      background:rgba(18,34,55,.78) !important;
+      padding:14px !important;
+    }
+    .modal-input,.modal-select {
+      min-height:44px;
+      padding:12px 14px;
+      border-radius:12px;
+      background:rgba(3,11,23,.82);
+      border-color:rgba(125,170,215,.22);
+      font-size:13px;
+    }
+    .modal-input:focus,.modal-select:focus {
+      border-color:#38bdf8;
+      box-shadow:0 0 0 3px rgba(56,189,248,.10);
+    }
+    .btn-primary,.vp-admin-action-btn,.sticky-btn {
+      min-height:40px;
+      border-radius:12px;
+      font-size:12px;
+      transition:filter .2s,transform .2s,box-shadow .2s;
+    }
+    .btn-primary:hover,.vp-admin-action-btn:hover,.sticky-btn:hover {
+      filter:brightness(1.1);
+      transform:translateY(-1px);
+    }
+    .game-ctrl-card,.admin-promo-card,.admin-chat-message {
+      border-radius:16px;
+      border-color:rgba(125,170,215,.16);
+      background:rgba(16,31,51,.78);
+    }
+    .security-pill { font-size:10px; padding:6px 11px; }
+    button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible {
+      outline:2px solid #38bdf8;
+      outline-offset:2px;
+    }
+    @media(max-width:600px) {
+      body { padding:9px; }
+      .admin-shell {
+        padding:16px;
+        border-radius:21px;
+        margin:0 auto;
+      }
+      #adminDashboardShell > div:first-child {
+        align-items:flex-start !important;
+      }
+      #adminDashboardShell > div:first-child > div:last-child {
+        width:100%;
+      }
+      #adminDashboardShell > div:first-child > div:last-child button {
+        flex:1;
+        min-height:42px;
+      }
+      .auth-tabs {
+        grid-template-columns:repeat(2,minmax(0,1fr));
+        gap:7px;
+        padding:8px;
+      }
+      .auth-tab-btn {
+        min-width:0;
+        min-height:46px;
+        padding:9px 6px;
+        font-size:11px;
+        overflow-wrap:anywhere;
+      }
+      .grid-2 { grid-template-columns:1fr; }
+    }
+    @media(max-width:360px) {
+      .admin-shell { padding:12px; }
+      .auth-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .auth-tab-btn { font-size:10px; }
+    }
+
+    #adminDashboardShell.admin-shell {
+      max-width:1480px;
+      width:100%;
+      padding:24px 26px 30px 270px;
+      min-height:calc(100vh - 32px);
+      position:relative;
+    }
+    #adminDashboardShell .auth-tabs {
+      position:fixed;
+      z-index:100;
+      left:24px;
+      top:24px;
+      bottom:24px;
+      width:224px;
+      overflow-y:auto;
+      display:flex;
+      flex-direction:column;
+      align-items:stretch;
+      gap:5px;
+      padding:15px 12px;
+      border-radius:20px;
+      background:rgba(7,19,38,.97);
+      border:1px solid rgba(56,189,248,.2);
+      box-shadow:0 18px 55px rgba(0,0,0,.38);
+      backdrop-filter:blur(20px);
+    }
+    .admin-nav-brand{display:flex;align-items:center;gap:10px;padding:8px 8px 18px;margin-bottom:8px;border-bottom:1px solid rgba(148,163,184,.14);color:#f8fafc}
+    .admin-brand-mark{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,#0ea5e9,#2563eb);font-size:13px;font-weight:900}
+    .admin-nav-brand b,.admin-nav-brand small{display:block}.admin-nav-brand b{font-size:11px;letter-spacing:.08em}.admin-nav-brand small{font-size:8px;color:#7dd3fc;letter-spacing:.18em;margin-top:3px}
+    .admin-nav-label{font-size:8px;color:#64748b;font-weight:900;letter-spacing:.16em;padding:12px 10px 5px}
+    #adminDashboardShell .auth-tab-btn{flex:0 0 auto;width:100%;text-align:left;display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:11px;font-size:11px;color:#a9b8cc;transition:background .18s,color .18s}
+    #adminDashboardShell .auth-tab-btn i{width:16px;text-align:center;color:#7c9ab8}#adminDashboardShell .auth-tab-btn:hover{background:rgba(56,146,220,.08);color:#fff}#adminDashboardShell .auth-tab-btn.active{background:linear-gradient(110deg,rgba(14,165,233,.24),rgba(2,132,199,.1));color:#7dd3fc;box-shadow:inset 2px 0 #38bdf8}
+    .admin-overview-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin:12px 0 22px}
+    .admin-overview-heading h2,.admin-module-intro h2{font-size:clamp(24px,3vw,34px);letter-spacing:-.055em;margin:6px 0;color:#f4f8ff}
+    .admin-overview-heading p,.admin-module-intro p{color:#9aabc2;font-size:12px;line-height:1.6}.admin-eyebrow{color:#65c6ff;font-size:9px;font-weight:900;letter-spacing:.18em}
+    .admin-live-indicator{color:#6ee7b7;background:rgba(16,185,129,.09);border:1px solid rgba(16,185,129,.2);border-radius:999px;padding:8px 11px;font-size:9px;font-weight:900}
+    .admin-module-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+    .admin-module-card{text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:10px;min-height:158px;padding:19px;border-radius:18px;border:1px solid rgba(125,170,215,.15);background:linear-gradient(145deg,rgba(19,39,64,.88),rgba(10,23,40,.92));color:#f4f8ff;cursor:pointer;transition:transform .2s,border-color .2s,box-shadow .2s}
+    .admin-module-card:hover{transform:translateY(-3px);border-color:rgba(56,189,248,.48);box-shadow:0 12px 30px rgba(0,0,0,.22)}
+    .admin-module-icon{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;color:#7dd3fc;background:rgba(14,165,233,.13);border:1px solid rgba(56,189,248,.17)}
+    .admin-module-card strong{font-size:13px;letter-spacing:-.02em}.admin-module-card small{color:#91a4bc;font-size:10px;line-height:1.45}.admin-module-link{color:#67c7ff;font-size:10px;font-weight:800;margin-top:auto}
+    .admin-module-intro{margin:8px 0 18px;padding-bottom:16px;border-bottom:1px solid rgba(148,183,220,.14)}
+    @media(max-width:900px){.admin-module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:700px){
+      body{padding:8px}
+      #adminDashboardShell.admin-shell{padding:14px;min-height:calc(100vh - 16px);border-radius:18px}
+      #adminDashboardShell .auth-tabs{position:sticky;top:6px;left:auto;bottom:auto;width:100%;max-height:none;overflow-x:auto;flex-direction:row;flex-wrap:nowrap;gap:5px;padding:8px;margin:0 0 16px;border-radius:14px}
+      .admin-nav-brand,.admin-nav-label{display:none}
+      #adminDashboardShell .auth-tab-btn{width:auto;white-space:nowrap;flex:0 0 auto;padding:10px 12px;font-size:10px}
+      .admin-overview-heading{align-items:flex-start}
+      .admin-module-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+      .admin-module-card{min-height:140px;padding:13px}
+    }
+    @media(max-width:420px){.admin-module-grid{grid-template-columns:1fr}.admin-module-card{min-height:118px}}
+  </style>
+</head>
+<body>
+  <div id="rewardToast"></div>
+
+  <!-- SECURE ADMIN LOGIN GATE -->
+  <div id="adminLoginBox" class="admin-shell login-box">
+    <div style="width:54px; height:54px; border-radius:16px; background:linear-gradient(135deg,#0ea5e9,#0284c7); display:flex; align-items:center; justify-content:center; margin:0 auto 12px; font-size:24px; box-shadow:0 10px 25px rgba(14,165,233,0.3);">
+      <i class="fa-solid fa-user-shield"></i>
+    </div>
+    <h2 style="color:#38bdf8; font-weight:800; font-size:20px;">Vestify Pro Secure Admin</h2>
+    <p style="font-size:12px; color:#94a3b8; margin:6px 0 12px;">Authorized Super Admin Only</p>
+    <div style="margin-bottom:14px;">
+      <span class="security-pill"><i class="fa-solid fa-lock"></i> Email Allowlist • Session Timeout • Brute-Force Guard</span>
+    </div>
+
+    <!-- Google Sign-In Option -->
+    <button type="button" id="googleSignInBtn" onclick="adminGoogleSignIn()" class="btn-google">
+      <svg width="18" height="18" viewBox="0 0 24 24">
+        <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.54-1.14 2.85-2.4 3.72v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.21z"/>
+        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+        <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+        <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+      </svg>
+      <span>Continue with Google</span>
+    </button>
+
+    <div style="display:flex; align-items:center; gap:10px; margin:14px 0 10px; color:#64748b; font-size:10px; font-weight:700;">
+      <span style="flex:1; height:1px; background:rgba(148,163,184,0.18);"></span>
+      <span>OR ADMIN EMAIL &amp; PASSWORD</span>
+      <span style="flex:1; height:1px; background:rgba(148,163,184,0.18);"></span>
+    </div>
+
+    <form id="adminEmailLoginForm" onsubmit="adminEmailPasswordSignIn(event)" style="text-align:left;">
+      <input type="email" id="adminEmailInput" class="modal-input" placeholder="Admin Email (e.g. webhub262@gmail.com)" autocomplete="username" required>
+      <div style="position:relative;">
+        <input type="password" id="adminPassInput" class="modal-input" style="padding-right:38px;" placeholder="Password" autocomplete="current-password" required>
+        <button type="button" onclick="togglePassVisibility()" aria-label="Toggle password visibility" style="position:absolute; right:10px; top:50%; transform:translateY(calc(-50% + 4px)); background:none; border:none; color:#94a3b8; cursor:pointer; font-size:13px; padding:4px;">
+          <i id="passEyeIcon" class="fa-solid fa-eye"></i>
+        </button>
+      </div>
+      <button type="submit" id="emailSignInBtn" class="btn-primary" style="width:100%; margin-top:10px; padding:11px 14px;">
+        <i class="fa-solid fa-right-to-bracket"></i> Sign In with Email
+      </button>
+    </form>
+
+    <p style="font-size:11px; color:#64748b; margin-top:12px;">Sign in using your authorized Google account or admin email credentials.</p>
+
+    <p id="adminAuthStatusMsg" style="font-size:11px; color:#f87171; margin-top:10px; min-height:16px; word-break:break-word;"></p>
+    <div id="adminAuthDebugHint" style="display:none; margin-top:8px; padding:9px 11px; border-radius:10px; background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.28); font-size:10px; color:#fcd34d; text-align:left; line-height:1.5;"></div>
+  </div>
+
+  <!-- SECURE ADMIN DASHBOARD -->
+  <div id="adminDashboardShell" class="admin-shell" style="display:none;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px; border-bottom:1px solid var(--border-soft); padding-bottom:12px;">
+      <div>
+        <h3 style="color:#38bdf8; font-weight:800; font-size:18px;"><i class="fa-solid fa-shield-halved"></i> Vestify Pro Super Admin v3</h3>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:3px;">
+          <span id="loggedAdminBadge" style="font-size:11px; color:#10b981; font-weight:700;">Verified: webhub262@gmail.com</span>
+          <span id="sessionTimerBadge" style="font-size:10px; color:#94a3b8; background:rgba(255,255,255,0.04); padding:2px 8px; border-radius:999px;">Session: Active</span>
+        </div>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button type="button" class="btn-primary" onclick="refreshSessionActivity()" style="padding:7px 11px; font-size:11px; background:rgba(14,165,233,0.18); border:1px solid rgba(56,189,248,0.35);">
+          <i class="fa-solid fa-rotate"></i> Extend
+        </button>
+        <button type="button" class="btn-primary btn-red" onclick="adminLogout()" style="padding:7px 12px; font-size:11px;">
+          <i class="fa-solid fa-power-off"></i> Logout
+        </button>
+      </div>
+    </div>
+
+    <div class="auth-tabs">
+      <div class="admin-nav-brand"><span class="admin-brand-mark">VP</span><span><b>VESTIFY PRO</b><small>ADMIN CONSOLE</small></span></div>
+      <button id="adminTabOverview" class="auth-tab-btn active" onclick="switchAdminSubView('overview')"><i class="fa-solid fa-gauge-high"></i> Dashboard</button>
+      <div class="admin-nav-label">MANAGEMENT</div>
+      <button id="adminTabTracker" class="auth-tab-btn" onclick="switchAdminSubView('tracker')">Live Tracker</button>
+      <button id="adminTabDep" class="auth-tab-btn" onclick="switchAdminSubView('deposits')">Transactions</button>
+      <button id="adminTabUsers" class="auth-tab-btn" onclick="switchAdminSubView('users')"><i class="fa-solid fa-users"></i> Users</button>
+      <button id="adminTabCodes" class="auth-tab-btn" onclick="switchAdminSubView('codes')"><i class="fa-solid fa-ticket"></i> Promo Codes</button>
+      <button id="adminTabNodes" class="auth-tab-btn" onclick="switchAdminSubView('nodes')">Nodes</button>
+      <button id="adminTabGameControl" class="auth-tab-btn" onclick="switchAdminSubView('gameControl')"><i class="fa-solid fa-gamepad"></i> Game Controls</button>
+      <button id="adminTabChat" class="auth-tab-btn" onclick="switchAdminSubView('chat')"><i class="fa-solid fa-comments"></i> Community Chat</button>
+      <button id="adminTabTickets" class="auth-tab-btn" onclick="switchAdminSubView('tickets')">Tickets</button>
+      <button id="adminTabPayments" class="auth-tab-btn" onclick="switchAdminSubView('payments')">Payments</button>
+      <button id="adminTabBroadcast" class="auth-tab-btn" onclick="switchAdminSubView('broadcast')">Broadcast</button>
+      <button id="adminTabAuditRisk" class="auth-tab-btn" onclick="switchAdminSubView('auditRisk')" style="color:#f59e0b;">Audit &amp; Wallet</button>
+      <button id="adminTabModernOps" class="auth-tab-btn" onclick="switchAdminSubView('modernOps')" style="color:#38bdf8;">Pro Ops</button>
+      <button id="adminTabAnalytics" class="auth-tab-btn" onclick="switchAdminSubView('analytics')">Reports</button>
+    </div>
+
+<section id="adminOverviewSection"><div class="admin-overview-heading"><div><span class="admin-eyebrow">CONTROL CENTER</span><h2>Dashboard Overview</h2><p>Your Vestify Pro operations at a glance. Select a module to manage it.</p></div><span class="admin-live-indicator">● ADMIN SESSION ACTIVE</span></div><div class="admin-module-grid"><button class="admin-module-card" onclick="switchAdminSubView('tracker')"><span class="admin-module-icon"><i class="fa-solid fa-signal"></i></span><strong>Live Tracker</strong><small>Online users and activity</small><span class="admin-module-link">Open module <i class="fa-solid fa-arrow-right"></i></span></button><button class="admin-module-card" onclick="switchAdminSubView('deposits')"><span class="admin-module-icon"><i class="fa-solid fa-arrow-right-arrow-left"></i></span><strong>Transactions</strong><small>Deposits and withdrawals</small><span class="admin-module-link">Open module <i class="fa-solid fa-arrow-right"></i></span></button><button class="admin-module-card" onclick="switchAdminSubView('users')"><span class="admin-module-icon"><i class="fa-solid fa-users"></i></span><strong>User Management</strong><small>Search accounts and manage users</small><span class="admin-module-link">Open module <i class="fa-solid fa-arrow-right"></i></span></button><button class="admin-module-card" onclick="switchAdminSubView('codes')"><span class="admin-module-icon"><i class="fa-solid fa-ticket"></i></span><strong>Promo Code Manager</strong><small>Create, edit and manage gift codes</small><span class="admin-module-link">Open module <i class="fa-solid fa-arrow-right"></i></span></button><button class="admin-module-card" onclick="switchAdminSubView('nodes')"><span class="admin-module-icon"><i class="fa-solid fa-server"></i></span><strong>Nodes Management</strong><small>Plans and node configuration</small><span class="admin-module-link">Open module <i class="fa-solid fa-arrow-right"></i></span></button><button class="admin-module-card" onclick="switchAdminSubView('gameControl')"><span class="admin-module-icon"><i class="fa-solid fa-gamepad"></i></span><strong>Game Controls</strong><small>Dedicated game settings</small><span class="admin-module-link">Open module <i class="fa-solid fa-arrow-right"></i></span></button><button class="admin-module-card" onclick="switchAdminSubView('chat')"><span class="admin-module-icon"><i class="fa-solid fa-comments"></i></span><strong>Community Chat</strong><small>Messages and moderation</small><span class="admin-module-link">Open module <i class="fa-solid fa-arrow-right"></i></span></button><button class="admin-module-card" onclick="switchAdminSubView('tickets')"><span class="admin-module-icon"><i class="fa-solid fa-ticket"></i></span><strong>Support Tickets</strong><small>Customer support queue</small><span class="admin-module-link">Open module <i class="fa-solid fa-arrow-right"></i></span></button><button class="admin-module-card" onclick="switchAdminSubView('payments')"><span class="admin-module-icon"><i class="fa-solid fa-credit-card"></i></span><strong>Payment Methods</strong><small>Payment configuration</small><span class="admin-module-link">Open module <i class="fa-solid fa-arrow-right"></i></span></button><button class="admin-module-card" onclick="switchAdminSubView('broadcast')"><span class="admin-module-icon"><i class="fa-solid fa-bullhorn"></i></span><strong>Broadcast</strong><small>Official announcements</small><span class="admin-module-link">Open module <i class="fa-solid fa-arrow-right"></i></span></button><button class="admin-module-card" onclick="switchAdminSubView('auditRisk')"><span class="admin-module-icon"><i class="fa-solid fa-shield-halved"></i></span><strong>Audit & Wallet</strong><small>Audit and wallet tools</small><span class="admin-module-link">Open module <i class="fa-solid fa-arrow-right"></i></span></button><button class="admin-module-card" onclick="switchAdminSubView('modernOps')"><span class="admin-module-icon"><i class="fa-solid fa-sliders"></i></span><strong>Pro Ops</strong><small>Operational tools</small><span class="admin-module-link">Open module <i class="fa-solid fa-arrow-right"></i></span></button><button class="admin-module-card" onclick="switchAdminSubView('analytics')"><span class="admin-module-icon"><i class="fa-solid fa-chart-line"></i></span><strong>Reports & Analytics</strong><small>Statistics and summaries</small><span class="admin-module-link">Open module <i class="fa-solid fa-arrow-right"></i></span></button></div></section>
+
+    <!-- Live Tracker -->
+    <div id="adminTrackerSection" style="display:none;">
+      <h5 style="font-size:13px; color:#38bdf8; margin-bottom:10px;">Active Online Users (Last 2 Mins)</h5>
+      <div id="adminLiveTrackerFeed" style="font-size:12px; display:flex; flex-direction:column; gap:8px;">Scanning...</div>
+    </div>
+
+    <!-- Transactions -->
+    <div id="adminDepositsSection" style="display:none;">
+      <h5 style="font-size:13px; color:#38bdf8; margin-bottom:8px;">Pending Deposits</h5>
+      <div id="adminPendingDepositsTrack" style="font-size:12px; display:flex; flex-direction:column; gap:8px;">Loading...</div>
+      <h5 style="font-size:13px; color:#f87171; margin:14px 0 8px;">Pending Withdrawals</h5>
+      <div id="adminPendingWithdrawalsTrack" style="font-size:12px; display:flex; flex-direction:column; gap:8px;">Loading...</div>
+    </div>
+
+    <!-- User Management -->
+    <div id="adminUsersSection" style="display:none;">
+      <div class="admin-module-intro"><span class="admin-eyebrow">ACCOUNT MANAGEMENT</span><h2>User Management</h2><p>Search and review registered Vestify Pro accounts.</p></div>
+      <input type="text" id="adminUserSearchInput" class="modal-input" placeholder="Search user by username or email..." oninput="renderAdminUsersFiltered()" style="margin-bottom:10px;">
+      <div id="adminUsersTrack" style="font-size:12px; display:flex; flex-direction:column; gap:8px;">Loading users...</div>
+    </div>
+
+    <!-- Promo Code Manager -->
+    <div id="adminCodesSection" style="display:none;">
+      <div class="admin-module-intro"><span class="admin-eyebrow">REWARDS MANAGEMENT</span><h2>Promo Code Manager</h2><p>Create and manage gift codes, rewards and redemption limits.</p></div>
+      <div style="background:rgba(255,255,255,0.03); padding:12px; border-radius:14px; margin-bottom:10px; border:1px solid rgba(255,255,255,0.06);">
+        <span style="font-size:11px; color:#38bdf8; font-weight:700;">Create Custom Gift Code</span>
+        <input type="text" id="adminGiftCode" class="modal-input" placeholder="Code (e.g. VIP500)">
+        <div class="grid-2">
+          <input type="number" id="adminGiftAmount" class="modal-input" placeholder="Bonus Amount (PKR)">
+          <input type="number" id="adminGiftMaxRedemptions" class="modal-input" placeholder="Max Claims (default 500)" value="500">
+        </div>
+        <button type="button" class="btn-primary" onclick="createCustomBonusCode()" style="width:100%; margin-top:8px;">Create Gift Code</button>
+      </div>
+      <div style="background:rgba(14,165,233,.045);padding:12px;border-radius:14px;margin-bottom:12px;border:1px solid rgba(56,189,248,.18);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div><b style="font-size:12px;color:#38bdf8;">PROMO / GIFT CODE MANAGER</b><p style="font-size:10px;color:#94a3b8;margin-top:3px;">Edit rewards, limits, enable/disable or remove codes</p></div>
+          <button type="button" class="btn-primary" onclick="loadAdminGiftCodesManager()" style="padding:7px 10px;font-size:10px;"><i class="fa-solid fa-rotate"></i> Refresh</button>
+        </div>
+        <input id="adminGiftCodesSearch" class="modal-input" type="search" placeholder="Search promo code..." oninput="renderAdminGiftCodesManager()" style="margin:10px 0 7px;">
+        <div id="adminGiftCodesManagerStats" style="font-size:10px;color:#94a3b8;margin-bottom:8px;">Loading promo codes...</div>
+        <div id="adminGiftCodesManagerFeed" style="display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto;">Loading promo codes...</div>
+      </div>
+    </div>
+
+    <!-- Nodes -->
+    <div id="adminNodesSection" style="display:none;">
+      <div class="admin-module-intro">
+        <span class="admin-eyebrow">INFRASTRUCTURE &amp; PLANS</span>
+        <h2>Nodes Management</h2>
+        <p>Add new nodes, edit existing pods/rigs/offers in-place, or delete/restore nodes in real time.</p>
+      </div>
+      <div class="game-ctrl-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+          <b id="nodeEditorModeLabel" style="font-size:13px; color:#38bdf8;"><i class="fa-solid fa-plus-circle"></i> Add New Node</b>
+          <button type="button" id="cancelNodeEditBtn" class="btn-primary" onclick="resetNodeEditorForm()" style="display:none; padding:5px 10px; font-size:11px; background:rgba(148,163,184,0.18); border:1px solid rgba(148,163,184,0.35);">
+            <i class="fa-solid fa-xmark"></i> Cancel Edit
+          </button>
+        </div>
+        <input type="hidden" id="editingOriginalNodeId" value="">
+        <div class="grid-2">
+          <div>
+            <label style="font-size:10px; color:#94a3b8;">Category:</label>
+            <select id="editNodeCategory" class="modal-select">
+              <option value="normal">Normal Pods</option>
+              <option value="special">Special Rigs</option>
+              <option value="offer">Exclusive Offers</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:10px; color:#94a3b8;">Node ID / Name:</label>
+            <input type="text" id="editNodeName" class="modal-input" placeholder="Node Name (e.g. Pod Alpha-1)">
+          </div>
+        </div>
+        <div class="grid-2" style="margin-top:6px;">
+          <div>
+            <label style="font-size:10px; color:#94a3b8;">Lease Cost (PKR):</label>
+            <input type="number" id="editNodePrice" class="modal-input" placeholder="Lease Cost (PKR)" min="0" step="any">
+          </div>
+          <div>
+            <label style="font-size:10px; color:#94a3b8;">Daily Profit (PKR):</label>
+            <input type="number" id="editNodeDaily" class="modal-input" placeholder="Daily Profit (PKR)" min="0" step="any">
+          </div>
+        </div>
+        <div class="grid-2" style="margin-top:6px;">
+          <div>
+            <label style="font-size:10px; color:#94a3b8;">Duration (Days):</label>
+            <input type="number" id="editNodeDuration" class="modal-input" placeholder="Duration (Days, e.g. 30)" min="1" step="1">
+          </div>
+          <div>
+            <label style="font-size:10px; color:#94a3b8;">Image URL (Optional):</label>
+            <input type="text" id="editNodeImg" class="modal-input" placeholder="Image URL (Optional)">
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+          <button type="button" id="saveNodeSubmitBtn" class="btn-primary btn-green" onclick="saveNodeConfigOverride()" style="flex:1; min-width:180px; padding:11px;">
+            <i class="fa-solid fa-floppy-disk"></i> Save / Add Live Node
+          </button>
+          <button type="button" class="btn-primary" onclick="resetNodeEditorForm()" style="padding:11px 14px; background:rgba(14,165,233,0.16); border:1px solid rgba(56,189,248,0.35);">
+            Clear
+          </button>
+        </div>
+      </div>
+
+      <div class="game-ctrl-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+          <b style="font-size:12px; color:#38bdf8;"><i class="fa-solid fa-server"></i> Configured Nodes</b>
+          <span id="adminNodesStatsBadge" style="font-size:10px; color:#94a3b8;">0 active nodes</span>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+          <input type="search" id="adminNodeSearchInput" class="modal-input" placeholder="Search node by name or category..." oninput="renderAdminNodesManager()" style="flex:1; min-width:180px; margin-top:0;">
+          <select id="adminNodeCategoryFilter" class="modal-select" onchange="renderAdminNodesManager()" style="width:auto; min-width:140px; margin-top:0;">
+            <option value="all">All Categories</option>
+            <option value="normal">Normal Pods</option>
+            <option value="special">Special Rigs</option>
+            <option value="offer">Exclusive Offers</option>
+          </select>
+          <label style="display:inline-flex; align-items:center; gap:5px; font-size:11px; color:#94a3b8; padding:0 6px;">
+            <input type="checkbox" id="adminShowDeletedNodesToggle" onchange="renderAdminNodesManager()"> Show Deleted
+          </label>
+        </div>
+        <div id="adminExistingNodesList" style="font-size:11px; display:flex; flex-direction:column; gap:8px;">Loading nodes...</div>
+      </div>
+    </div>
+
+    <!-- Games & Chat -->
+    <div id="adminGameControlSection" style="display:none;">
+      <div class="status-banner">
+        <b>Persistent Mode Rule:</b> Setting any game to <b>FORCE LOSE</b> or <b>FORCE WIN</b> stays active across rounds until switched back to <b>AUTO</b> or saved explicitly.
+      </div>
+
+      <!-- 1. Aviator -->
+      <div class="game-ctrl-card">
+        <div class="game-ctrl-header">
+          <div>
+            <b style="font-size:13px; color:#ef4444;"><i class="fa-solid fa-plane-departure"></i> 1. AVIATOR CONTROL</b>
+            <label style="margin-left:10px; font-size:11px;"><input type="checkbox" id="adminEnableAviatorToggle" checked> Enabled</label>
+          </div>
+          <span id="badge_aviator" class="vp-sticky-badge vp-mode-auto">PERSISTENT: AUTO</span>
+        </div>
+        <div class="sticky-3-btns">
+          <button type="button" id="btn_aviator_LOSE" class="sticky-btn" onclick="setPerGamePersistentMode('aviator', 'LOSE')">FORCE LOSE (Sticky)</button>
+          <button type="button" id="btn_aviator_WIN" class="sticky-btn" onclick="setPerGamePersistentMode('aviator', 'WIN')">FORCE WIN (Sticky)</button>
+          <button type="button" id="btn_aviator_AUTO" class="sticky-btn active-auto" onclick="setPerGamePersistentMode('aviator', 'AUTO')">AUTO BALANCED</button>
+        </div>
+        <div class="grid-2" style="margin-top:8px;">
+          <div>
+            <label style="font-size:10px; color:#94a3b8;">Aviator Curve Mode:</label>
+            <select id="adminAviatorDifficulty" class="modal-select">
+              <option value="house_edge">Company Profit Mode</option>
+              <option value="strict">High Profit / Low Crash (1.01x-1.35x)</option>
+              <option value="generous">Promo / High Multiplier (4x-50x)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:10px; color:#94a3b8;">Max Crash Cap:</label>
+            <input type="number" id="adminMaxCrashCapInput" class="modal-input" value="500" min="1" step="0.5">
+          </div>
+        </div>
+        <div style="margin-top:8px;">
+          <label style="font-size:10px; color:#94a3b8;">Optional Next-Round Exact Crash Point:</label>
+          <input type="number" step="0.01" min="1.00" id="adminForceCrashInput" class="modal-input" placeholder="e.g. 1.15 (optional — cleared after saving)">
+        </div>
+      </div>
+
+      <!-- 2. Dragon Tiger -->
+      <div class="game-ctrl-card">
+        <div class="game-ctrl-header">
+          <div>
+            <b style="font-size:13px; color:#f87171;"><i class="fa-solid fa-dragon"></i> 2. DRAGON TIGER CONTROL</b>
+            <label style="margin-left:10px; font-size:11px;"><input type="checkbox" id="adminEnableDtToggle" checked> Enabled</label>
+          </div>
+          <span id="badge_dragonTiger" class="vp-sticky-badge vp-mode-auto">PERSISTENT: AUTO</span>
+        </div>
+        <div class="sticky-3-btns">
+          <button type="button" id="btn_dragonTiger_LOSE" class="sticky-btn" onclick="setPerGamePersistentMode('dragonTiger', 'LOSE')">FORCE LOSE (Sticky)</button>
+          <button type="button" id="btn_dragonTiger_WIN" class="sticky-btn" onclick="setPerGamePersistentMode('dragonTiger', 'WIN')">FORCE WIN (Sticky)</button>
+          <button type="button" id="btn_dragonTiger_AUTO" class="sticky-btn active-auto" onclick="setPerGamePersistentMode('dragonTiger', 'AUTO')">AUTO BALANCED</button>
+        </div>
+        <div class="grid-2" style="margin-top:8px;">
+          <div>
+            <label style="font-size:10px; color:#94a3b8;">Outcome Rule:</label>
+            <select id="adminForceDtWinner" class="modal-select">
+              <option value="AUTO">Follow Sticky Mode / Auto</option>
+              <option value="ANTI_USER_BET">Beat User Bets (Force Loss)</option>
+              <option value="FAVOR_USER_BET">Favor User Bets (Force Win)</option>
+              <option value="LOWEST_BET">Lowest Bet Side Wins</option>
+              <option value="dragon">Sticky DRAGON</option>
+              <option value="tiger">Sticky TIGER</option>
+              <option value="tie">Sticky TIE</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:10px; color:#94a3b8;">Auto Win %:</label>
+            <input type="number" id="adminDtWinRateInput" class="modal-input" value="45" min="1" max="95">
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Andar Bahar -->
+      <div class="game-ctrl-card">
+        <div class="game-ctrl-header">
+          <div>
+            <b style="font-size:13px; color:#34d399;"><i class="fa-solid fa-clone"></i> 3. ANDAR BAHAR CONTROL</b>
+            <label style="margin-left:10px; font-size:11px;"><input type="checkbox" id="adminEnableAbToggle" checked> Enabled</label>
+          </div>
+          <span id="badge_andarBahar" class="vp-sticky-badge vp-mode-auto">PERSISTENT: AUTO</span>
+        </div>
+        <div class="sticky-3-btns">
+          <button type="button" id="btn_andarBahar_LOSE" class="sticky-btn" onclick="setPerGamePersistentMode('andarBahar', 'LOSE')">FORCE LOSE (Sticky)</button>
+          <button type="button" id="btn_andarBahar_WIN" class="sticky-btn" onclick="setPerGamePersistentMode('andarBahar', 'WIN')">FORCE WIN (Sticky)</button>
+          <button type="button" id="btn_andarBahar_AUTO" class="sticky-btn active-auto" onclick="setPerGamePersistentMode('andarBahar', 'AUTO')">AUTO BALANCED</button>
+        </div>
+        <div class="grid-2" style="margin-top:8px;">
+          <div>
+            <label style="font-size:10px; color:#94a3b8;">Outcome Rule:</label>
+            <select id="adminForceAbWinner" class="modal-select">
+              <option value="AUTO">Follow Sticky Mode / Auto</option>
+              <option value="ANTI_USER_BET">Beat User Bets (Force Loss)</option>
+              <option value="FAVOR_USER_BET">Favor User Bets (Force Win)</option>
+              <option value="LOWEST_BET">Lowest Bet Side Wins</option>
+              <option value="andar">Sticky ANDAR</option>
+              <option value="bahar">Sticky BAHAR</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:10px; color:#94a3b8;">Auto Win %:</label>
+            <input type="number" id="adminAbWinRateInput" class="modal-input" value="46" min="1" max="95">
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Mines -->
+      <div class="game-ctrl-card">
+        <div class="game-ctrl-header">
+          <div>
+            <b style="font-size:13px; color:#eab308;"><i class="fa-solid fa-bomb"></i> 4. MINES (5x5) CONTROL</b>
+            <label style="margin-left:10px; font-size:11px;"><input type="checkbox" id="adminEnableMinesToggle" checked> Enabled</label>
+          </div>
+          <span id="badge_mines" class="vp-sticky-badge vp-mode-auto">PERSISTENT: AUTO</span>
+        </div>
+        <div class="sticky-3-btns">
+          <button type="button" id="btn_mines_LOSE" class="sticky-btn" onclick="setPerGamePersistentMode('mines', 'LOSE')">FORCE LOSE (Sticky)</button>
+          <button type="button" id="btn_mines_WIN" class="sticky-btn" onclick="setPerGamePersistentMode('mines', 'WIN')">FORCE WIN (Sticky)</button>
+          <button type="button" id="btn_mines_AUTO" class="sticky-btn active-auto" onclick="setPerGamePersistentMode('mines', 'AUTO')">AUTO BALANCED</button>
+        </div>
+        <div class="grid-2" style="margin-top:8px;">
+          <div>
+            <label style="font-size:10px; color:#94a3b8;">Trap Mode:</label>
+            <select id="adminMinesModeSelect" class="modal-select">
+              <option value="AUTO">Follow Sticky Mode / Auto</option>
+              <option value="STICKY_BOMB">Sticky Mine Trap</option>
+              <option value="SAFE_BOOST">High Safe Gem Bias</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:10px; color:#94a3b8;">House Edge %:</label>
+            <input type="number" id="adminMinesEdgeInput" class="modal-input" value="8" min="1" max="45">
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. Money Coming -->
+      <div class="game-ctrl-card">
+        <div class="game-ctrl-header">
+          <div>
+            <b style="font-size:13px; color:#fde047;"><i class="fa-solid fa-coins"></i> 5. MONEY COMING CONTROL</b>
+            <label style="margin-left:10px; font-size:11px;"><input type="checkbox" id="adminEnableMcToggle" checked> Enabled</label>
+          </div>
+          <span id="badge_moneyComing" class="vp-sticky-badge vp-mode-auto">PERSISTENT: AUTO</span>
+        </div>
+        <div class="sticky-3-btns">
+          <button type="button" id="btn_moneyComing_LOSE" class="sticky-btn" onclick="setPerGamePersistentMode('moneyComing', 'LOSE')">FORCE LOSE (Sticky)</button>
+          <button type="button" id="btn_moneyComing_WIN" class="sticky-btn" onclick="setPerGamePersistentMode('moneyComing', 'WIN')">FORCE WIN (Sticky)</button>
+          <button type="button" id="btn_moneyComing_AUTO" class="sticky-btn active-auto" onclick="setPerGamePersistentMode('moneyComing', 'AUTO')">AUTO BALANCED</button>
+        </div>
+        <div style="margin-top:8px;">
+          <label style="font-size:10px; color:#94a3b8;">Spin Rule:</label>
+          <select id="adminMcForceMode" class="modal-select">
+            <option value="AUTO">Follow Sticky Mode / Auto</option>
+            <option value="BUST_0X">Sticky 0x Bust</option>
+            <option value="WIN_BOOST">Sticky Win Boost</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 6. Head & Tails -->
+      <div class="game-ctrl-card">
+        <div class="game-ctrl-header">
+          <div>
+            <b style="font-size:13px; color:#38bdf8;"><i class="fa-solid fa-circle-dot"></i> 6. HEAD &amp; TAILS CONTROL</b>
+            <label style="margin-left:10px; font-size:11px;"><input type="checkbox" id="adminEnableHtToggle" checked> Enabled</label>
+          </div>
+          <span id="badge_headTails" class="vp-sticky-badge vp-mode-auto">PERSISTENT: AUTO</span>
+        </div>
+        <div class="sticky-3-btns">
+          <button type="button" id="btn_headTails_LOSE" class="sticky-btn" onclick="setPerGamePersistentMode('headTails', 'LOSE')">FORCE LOSE (Sticky)</button>
+          <button type="button" id="btn_headTails_WIN" class="sticky-btn" onclick="setPerGamePersistentMode('headTails', 'WIN')">FORCE WIN (Sticky)</button>
+          <button type="button" id="btn_headTails_AUTO" class="sticky-btn active-auto" onclick="setPerGamePersistentMode('headTails', 'AUTO')">AUTO BALANCED</button>
+        </div>
+        <div style="margin-top:8px;">
+          <label style="font-size:10px; color:#94a3b8;">Coin Side Rule:</label>
+          <select id="adminHtForceSide" class="modal-select">
+            <option value="AUTO">Follow Sticky Mode / Auto</option>
+            <option value="ANTI_USER_BET">Sticky Opposite of User Pick</option>
+            <option value="FAVOR_USER_BET">Sticky Match User Pick</option>
+            <option value="head">Sticky HEAD</option>
+            <option value="tail">Sticky TAILS</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Global Tax, Crowd, Maintenance & Community Chat -->
+      <div class="game-ctrl-card">
+        <b style="font-size:13px; color:#38bdf8;"><i class="fa-solid fa-sliders"></i> GLOBAL TAX, CROWD &amp; CHAT</b>
+        <div class="grid-2" style="margin-top:8px;">
+          <div>
+            <label style="font-size:10px; color:#94a3b8;">Crowd Base:</label>
+            <input type="number" id="adminCrowdBaseInput" class="modal-input" value="280" min="0">
+          </div>
+          <div>
+            <label style="font-size:10px; color:#94a3b8;">Mon-Fri Withdraw Tax %:</label>
+            <input type="number" id="adminWithdrawTaxPct" class="modal-input" value="10" min="0" max="100">
+          </div>
+        </div>
+        <div style="margin-top:10px;">
+          <label style="color:#f87171; font-size:12px;"><input type="checkbox" id="adminMaintenanceToggle"> Maintenance Mode (Lock App)</label>
+        </div>
+
+      </div>
+
+      <button type="button" class="btn-primary btn-green" onclick="saveAllUpgradedAdminControls()" style="width:100%; margin-top:6px; padding:13px; font-size:13px;">
+        <i class="fa-solid fa-floppy-disk"></i> Save Game &amp; Tax Settings
+      </button>
+    </div>
+
+<section id="adminChatSection" style="display:none;"><div class="admin-module-intro"><span class="admin-eyebrow">COMMUNITY MANAGEMENT</span><h2>Community Chat</h2><p>Moderation, official announcements and chat access settings are managed independently from games.</p></div>        <div style="margin-top:10px; border-top:1px solid var(--border-soft); padding-top:10px;">
+          <label style="font-size:11px; color:#94a3b8;">Community Chat Mode &amp; Pinned Message:</label>
+          <select id="adminChatPermissionMode" class="modal-select">
+            <option value="admin_only">Admin Only Announcements</option>
+            <option value="everyone">Everyone Can Chat</option>
+          </select>
+          <input type="text" id="adminPinnedChatInput" class="modal-input" placeholder="Pinned notice in community chat...">
+          <div style="display:flex; gap:6px; margin-top:8px;">
+            <input type="text" id="adminDirectChatMsgInput" class="modal-input" style="margin-top:0;" placeholder="Send Official Admin Chat Message...">
+            <button type="button" class="btn-primary" onclick="sendOfficialAdminChat()">Send</button>
+          </div>
+        </div>      <!-- Dedicated community chat moderation: isolated from game, wallet and payment controls. -->
+      <div class="game-ctrl-card" id="adminCommunityChatManager">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div><b style="font-size:13px;color:#38bdf8;"><i class="fa-solid fa-comments"></i> COMMUNITY CHAT MANAGER</b><p style="font-size:10px;color:#94a3b8;margin-top:3px;">Live messages, search, reactions, pinning and moderation</p></div>
+          <span id="adminChatLiveStatus" style="font-size:10px;color:#10b981;font-weight:800;">● CONNECTING</span>
+        </div>
+        <div id="adminChatStats" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:12px;">
+          <div class="admin-chat-stat"><b id="adminChatStatMessages">—</b><span>MESSAGES</span></div>
+          <div class="admin-chat-stat"><b id="adminChatStatMembers">—</b><span>MEMBERS</span></div>
+          <div class="admin-chat-stat"><b id="adminChatStatReactions">—</b><span>REACTIONS</span></div>
+        </div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:12px;">
+          <input id="adminChatSearchInput" class="modal-input" type="search" placeholder="Search messages or usernames..." oninput="renderAdminCommunityChat()" style="flex:1;min-width:170px;margin-top:0;">
+          <select id="adminChatFilterSelect" class="modal-select" onchange="renderAdminCommunityChat()" style="width:auto;min-width:125px;margin-top:0;">
+            <option value="all">All messages</option><option value="members">Members only</option><option value="admin">Admin posts</option><option value="pinned">Pinned message</option>
+          </select>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 0 7px;"><b style="font-size:11px;color:#cbd5e1;">LIVE MESSAGE FEED</b><div style="display:flex;gap:5px;"><button type="button" class="btn-primary btn-red" onclick="adminChatUnpinMessage()" style="padding:6px 9px;font-size:10px;">Unpin</button><button type="button" class="btn-primary" onclick="refreshAdminCommunityChat()" style="padding:6px 9px;font-size:10px;"><i class="fa-solid fa-rotate"></i> Refresh</button></div></div>
+        <div id="adminCommunityChatFeed" aria-live="polite" style="display:flex;flex-direction:column;gap:8px;max-height:560px;overflow:auto;padding:2px;">Connecting to community chat...</div>
+        <p style="font-size:10px;color:#64748b;margin-top:8px;">Pinning updates the existing user-facing pinned announcement. Deleting removes that message from the shared chat for everyone.</p>
+      </div><button type="button" class="btn-primary btn-green" onclick="adminSaveChatSettings()" style="width:100%;margin-top:8px;padding:12px;"><i class="fa-solid fa-floppy-disk"></i> Save Chat Settings</button></section>
+
+    <!-- Tickets -->
+    <div id="adminTicketsSection" style="display:none;">
+      <div id="adminTicketsListFeed" style="font-size:12px; display:flex; flex-direction:column; gap:8px;">Loading tickets...</div>
+    </div>
+
+    <!-- Payments -->
+    <div id="adminPaymentsSection" style="display:none;">
+      <select id="adminPaymentSelect" class="modal-select" onchange="loadSelectedPaymentDetailsAdmin()">
+        <option value="EasyPaisa">EasyPaisa</option>
+        <option value="JazzCash">JazzCash</option>
+        <option value="USDT">Binance Pay (USDT TRC20)</option>
+      </select>
+      <input type="text" id="adminPayTitle" class="modal-input" placeholder="Account Title">
+      <input type="text" id="adminPayNumber" class="modal-input" placeholder="Account Number / Wallet">
+      <button type="button" class="btn-primary" onclick="updatePaymentMethodDetailsAdmin()" style="width:100%; margin-top:8px;">Update Payment Method</button>
+    </div>
+
+    <!-- Broadcast -->
+    <div id="adminBroadcastSection" style="display:none;">
+      <input type="text" id="broadcastTitleInput" class="modal-input" placeholder="Announcement Title">
+      <textarea id="broadcastMessageInput" class="modal-input" rows="3" placeholder="Message for all users..."></textarea>
+      <button type="button" class="btn-primary" onclick="dispatchGlobalBroadcast()" style="width:100%; margin-top:8px;">Send Global Broadcast</button>
+    </div>
+
+    <!-- Audit & Wallet -->
+    <div id="adminAuditRiskSection" style="display:none;">
+      <input type="text" id="adminQuickUserLookupInput" class="modal-input" placeholder="Exact Username, Email, or UID">
+      <div class="grid-2">
+        <input type="number" id="adminQuickCashDelta" class="modal-input" placeholder="Cash +/- PKR">
+        <input type="number" id="adminQuickBonusDelta" class="modal-input" placeholder="Bonus +/- PKR">
+      </div>
+      <input type="text" id="adminQuickAdjustReason" class="modal-input" placeholder="Reason / Audit Note (optional)">
+      <button type="button" class="btn-primary btn-green" onclick="adminApplyQuickWalletAdjust()" style="width:100%; margin-top:8px;">Apply Wallet Adjustment</button>
+      <div id="vpAdminAuditLog" class="vp-pro-hist" style="margin-top:10px; background:rgba(0,0,0,0.35); padding:10px; border-radius:12px;"></div>
+    </div>
+
+    <!-- Pro Ops -->
+    <div id="adminModernOpsSection" style="display:none;">
+      <div class="vp-admin-quick-grid">
+        <button type="button" class="vp-admin-action-btn" onclick="vpAdminSetAllGamesSticky('LOSE')" style="color:#fca5a5;">ALL GAMES: STICKY FORCE LOSE</button>
+        <button type="button" class="vp-admin-action-btn" onclick="vpAdminSetAllGamesSticky('WIN')" style="color:#6ee7b7;">ALL GAMES: STICKY FORCE WIN</button>
+        <button type="button" class="vp-admin-action-btn" onclick="vpAdminSetAllGamesSticky('AUTO')" style="color:#7dd3fc;">ALL GAMES: RESET TO AUTO</button>
+        <button type="button" class="vp-admin-action-btn" onclick="vpAdminEmergencyFreezeAll(true)" style="color:#fda4af;">Freeze All Games</button>
+        <button type="button" class="vp-admin-action-btn" onclick="vpAdminEmergencyFreezeAll(false)" style="color:#86efac;">Unfreeze All Games</button>
+        <button type="button" class="vp-admin-action-btn" onclick="vpAdminAutoGenerateGiftCode()">Auto-Gen Gift Code</button>
+      </div>
+    </div>
+
+    <!-- Reports -->
+    <div id="adminAnalyticsSection" style="display:none;">
+      <div style="background:rgba(255,255,255,0.03); padding:14px; border-radius:14px; display:flex; flex-direction:column; gap:8px; font-size:13px;">
+        <div style="display:flex; justify-content:space-between;"><span>Daily Active Users (Est.):</span><b id="repDAU" style="color:#38bdf8;">0</b></div>
+        <div style="display:flex; justify-content:space-between;"><span>Total Registered Users:</span><b id="repMAU" style="color:#10b981;">0</b></div>
+        <div style="display:flex; justify-content:space-between;"><span>Total Approved Deposits:</span><b id="repTotalRevenue" style="color:#f59e0b;">Rs. 0</b></div>
+        <div style="display:flex; justify-content:space-between;"><span>Pending Withdrawals Total:</span><b id="repPendingWithdrawals" style="color:#f87171;">Rs. 0</b></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const ALLOWED_ADMIN_EMAIL = "webhub262@gmail.com";
+    const SESSION_MAX_IDLE_MS = 30 * 60 * 1000; // 30 minutes idle timeout
+    const MAX_FAILED_ATTEMPTS = 5;
+    const LOCKOUT_DURATION_MS = 2 * 60 * 1000; // 2 minutes lockout
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyC5KSe58eq1PIY5FmDhGUuL8DzoJFD9sd0",
+      authDomain: "vestify-pro.firebaseapp.com",
+      databaseURL: "https://vestify-pro-default-rtdb.firebaseio.com",
+      projectId: "vestify-pro",
+      storageBucket: "vestify-pro.firebasestorage.app",
+      messagingSenderId: "751526243854",
+      appId: "1:751526243854:web:d91e582190bbc8d3be165f"
+    };
+
+    if (!firebase.apps.length) {
+      firebase.initializeApp(firebaseConfig);
+    }
+    const db = firebase.firestore();
+    const auth = firebase.auth();
+
+    const GAME_KEYS = ["aviator", "dragonTiger", "andarBahar", "mines", "moneyComing", "headTails"];
+    let perGameStickyModes = {
+      aviator: "AUTO",
+      dragonTiger: "AUTO",
+      andarBahar: "AUTO",
+      mines: "AUTO",
+      moneyComing: "AUTO",
+      headTails: "AUTO"
+    };
+
+    let allAdminUsersCache = [];
+    let userCache = {};
+    let pendingAdminDeposits = [];
+    let pendingAdminWithdrawals = [];
+    let allNodesRecordsMap = {};
+    let activeNodesMap = {};
+    let sessionWatchInterval = null;
+    let streamsInitialized = false;
+    let unsubscribers = [];
+    let adminCommunityChatCache = [];
+    let adminCommunityChatPinnedText = "";
+    let adminCommunityChatPinnedId = "";
+    let adminCommunityChatUnsubscribe = null;
+
+    let paymentGatewayMerchantConfig = {
+      EasyPaisa: { number: "03379827882", title: "EasyPaisa Account" },
+      JazzCash: { number: "03705519562", title: "JazzCash Account" },
+      USDT: { number: "TRC20-Binance-Wallet-ID", title: "Binance USDT (TRC20)" }
+    };
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function triggerToastDisplay(msg) {
+      const t = document.getElementById("rewardToast");
+      if (!t) return;
+      t.innerText = msg;
+      t.classList.add("toast-show");
+      setTimeout(() => t.classList.remove("toast-show"), 3200);
+    }
+
+    function setAuthError(msg, hintHtml = "") {
+      const el = document.getElementById("adminAuthStatusMsg");
+      const hintEl = document.getElementById("adminAuthDebugHint");
+      if (el) el.innerText = msg || "";
+      if (hintEl) {
+        if (hintHtml) {
+          hintEl.innerHTML = hintHtml;
+          hintEl.style.display = "block";
+        } else {
+          hintEl.innerHTML = "";
+          hintEl.style.display = "none";
+        }
+      }
+    }
+
+    function formatAuthError(err, fallbackMsg) {
+      const code = String(err?.code || "");
+      const host = window.location.hostname || window.location.origin || "current domain";
+      const protocol = window.location.protocol || "";
+
+      if (code === "auth/unauthorized-domain") {
+        return {
+          message: `Domain not authorized in Firebase Auth (${host}).`,
+          hint: `<b>Fix:</b> Firebase Console &rarr; Authentication &rarr; Settings &rarr; Authorized domains &rarr; Add <code>${escapeHtml(host)}</code>.`
+        };
+      }
+      if (code === "auth/operation-not-allowed") {
+        return {
+          message: "Sign-in provider is disabled in Firebase Console.",
+          hint: "<b>Fix:</b> Firebase Console &rarr; Authentication &rarr; Sign-in method &rarr; Enable <b>Google</b> (and/or <b>Email/Password</b>)."
+        };
+      }
+      if (code === "auth/popup-blocked") {
+        return {
+          message: "Sign-in popup was blocked by browser/webview.",
+          hint: "<b>Fix:</b> Allow popups for this site or open in your main browser (Chrome/Safari) over HTTPS."
+        };
+      }
+      if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+        return {
+          message: "Sign-in popup closed before completing login.",
+          hint: ""
+        };
+      }
+      if (code === "auth/network-request-failed") {
+        return {
+          message: "Network request failed while contacting Firebase Auth.",
+          hint: "<b>Fix:</b> Check your internet/Wi-Fi connection and ad-blockers/VPN."
+        };
+      }
+      if (protocol === "file:") {
+        return {
+          message: err?.message || fallbackMsg,
+          hint: "<b>Note:</b> Running via <code>file://</code> can block popups/auth in some browsers. Test on <code>localhost</code>, GitHub Pages, or Netlify."
+        };
+      }
+      return {
+        message: err?.message || fallbackMsg,
+        hint: code ? `Error code: <code>${escapeHtml(code)}</code>` : ""
+      };
+    }
+
+    function logAdminAction(msg) {
+      const el = document.getElementById("vpAdminAuditLog");
+      if (!el) return;
+      const entry = document.createElement("div");
+      entry.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      el.prepend(entry);
+    }
+
+    function togglePassVisibility() {
+      const inp = document.getElementById("adminPassInput");
+      const icon = document.getElementById("passEyeIcon");
+      if (!inp) return;
+      if (inp.type === "password") {
+        inp.type = "text";
+        if (icon) icon.className = "fa-solid fa-eye-slash";
+      } else {
+        inp.type = "password";
+        if (icon) icon.className = "fa-solid fa-eye";
+      }
+    }
+
+    function checkLockoutStatus() {
+      const lockUntil = Number(localStorage.getItem("vp_adm_lock_until") || "0");
+      const now = Date.now();
+      if (lockUntil > now) {
+        const secsLeft = Math.ceil((lockUntil - now) / 1000);
+        setAuthError(`Too many failed attempts. Try again in ${secsLeft}s.`);
+        return true;
+      }
+      return false;
+    }
+
+    function recordFailedLoginAttempt(reason, hintHtml = "") {
+      const fails = Number(localStorage.getItem("vp_adm_fails") || "0") + 1;
+      localStorage.setItem("vp_adm_fails", String(fails));
+      if (fails >= MAX_FAILED_ATTEMPTS) {
+        const lockUntil = Date.now() + LOCKOUT_DURATION_MS;
+        localStorage.setItem("vp_adm_lock_until", String(lockUntil));
+        localStorage.setItem("vp_adm_fails", "0");
+        setAuthError("Account sign-in temporarily locked for 2 minutes after repeated failed attempts.", hintHtml);
+      } else {
+        setAuthError(`${reason} (${fails}/${MAX_FAILED_ATTEMPTS} attempts)`, hintHtml);
+      }
+    }
+
+    function clearLoginFailures() {
+      localStorage.removeItem("vp_adm_fails");
+      localStorage.removeItem("vp_adm_lock_until");
+      setAuthError("", "");
+    }
+
+    function refreshSessionActivity() {
+      sessionStorage.setItem("vp_adm_last_active", String(Date.now()));
+      updateSessionTimerBadge();
+    }
+
+    function updateSessionTimerBadge() {
+      const badge = document.getElementById("sessionTimerBadge");
+      if (!badge) return;
+      const last = Number(sessionStorage.getItem("vp_adm_last_active") || Date.now());
+      const remMs = Math.max(0, SESSION_MAX_IDLE_MS - (Date.now() - last));
+      const mins = Math.floor(remMs / 60000);
+      const secs = Math.floor((remMs % 60000) / 1000);
+      badge.innerText = `Auto-Lock in ${mins}m ${String(secs).padStart(2, "0")}s`;
+    }
+
+    function handleActivityEvent() {
+      if (auth.currentUser) {
+        refreshSessionActivity();
+      }
+    }
+
+    function startSessionWatchdog() {
+      refreshSessionActivity();
+      if (sessionWatchInterval) clearInterval(sessionWatchInterval);
+      ["click", "keydown", "touchstart"].forEach(evt => {
+        window.addEventListener(evt, handleActivityEvent, { passive: true });
+      });
+      sessionWatchInterval = setInterval(() => {
+        const last = Number(sessionStorage.getItem("vp_adm_last_active") || Date.now());
+        if (Date.now() - last >= SESSION_MAX_IDLE_MS) {
+          triggerToastDisplay("Session locked due to inactivity.");
+          adminLogout();
+        } else {
+          updateSessionTimerBadge();
+        }
+      }, 1000);
+    }
+
+    function stopSessionWatchdog() {
+      if (sessionWatchInterval) {
+        clearInterval(sessionWatchInterval);
+        sessionWatchInterval = null;
+      }
+      ["click", "keydown", "touchstart"].forEach(evt => {
+        window.removeEventListener(evt, handleActivityEvent);
+      });
+    }
+
+    function cleanupAdminStreams() {
+      unsubscribers.forEach(unsub => {
+        try { if (typeof unsub === "function") unsub(); } catch (_) {}
+      });
+      unsubscribers = [];
+      streamsInitialized = false;
+    }
+
+    function setLoginButtonsBusy(busy) {
+      const gBtn = document.getElementById("googleSignInBtn");
+      const eBtn = document.getElementById("emailSignInBtn");
+      if (gBtn) gBtn.disabled = Boolean(busy);
+      if (eBtn) eBtn.disabled = Boolean(busy);
+    }
+
+    window.adminGoogleSignIn = function() {
+      if (checkLockoutStatus()) return;
+      setAuthError("Opening Google authentication...", "");
+      setLoginButtonsBusy(true);
+      const provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({
+        prompt: "select_account",
+        login_hint: ALLOWED_ADMIN_EMAIL
+      });
+      auth.signInWithPopup(provider)
+        .then(result => {
+          const em = (result.user?.email || "").trim().toLowerCase();
+          if (em !== ALLOWED_ADMIN_EMAIL) {
+            recordFailedLoginAttempt(`Unauthorized Google account (${em || "no-email"})`);
+            return auth.signOut();
+          }
+          clearLoginFailures();
+          triggerToastDisplay("Google Admin Sign-In Verified!");
+        })
+        .catch(err => {
+          const formatted = formatAuthError(err, "Google sign-in failed.");
+          if (err?.code === "auth/popup-blocked" || err?.code === "auth/operation-not-supported-in-this-environment") {
+            auth.signInWithRedirect(provider).catch(redirErr => {
+              const rFmt = formatAuthError(redirErr, "Redirect sign-in failed.");
+              recordFailedLoginAttempt(rFmt.message, rFmt.hint);
+            });
+            return;
+          }
+          recordFailedLoginAttempt(formatted.message, formatted.hint);
+        })
+        .finally(() => {
+          setLoginButtonsBusy(false);
+        });
+    };
+
+    window.adminEmailPasswordSignIn = function(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      if (checkLockoutStatus()) return;
+
+      const emailEl = document.getElementById("adminEmailInput");
+      const passEl = document.getElementById("adminPassInput");
+      if (!emailEl || !passEl) {
+        setAuthError("Email/password sign-in form is not active. Use Continue with Google.");
+        return;
+      }
+      const email = (emailEl.value || "").trim().toLowerCase();
+      const pass = passEl.value || "";
+
+      if (email !== ALLOWED_ADMIN_EMAIL) {
+        recordFailedLoginAttempt("Access Denied: Only webhub262@gmail.com is permitted.");
+        return;
+      }
+      if (!pass || pass.length < 6) {
+        setAuthError("Please enter a valid password (min 6 characters).");
+        return;
+      }
+
+      setAuthError("Verifying credentials...", "");
+      setLoginButtonsBusy(true);
+      auth.signInWithEmailAndPassword(email, pass)
+        .then(() => {
+          clearLoginFailures();
+          passEl.value = "";
+          triggerToastDisplay("Email Admin Sign-In Verified!");
+        })
+        .catch(err => {
+          const formatted = formatAuthError(err, "Invalid email or password.");
+          recordFailedLoginAttempt(formatted.message, formatted.hint);
+        })
+        .finally(() => {
+          setLoginButtonsBusy(false);
+        });
+    };
+
+    window.adminLogout = function() {
+      stopSessionWatchdog();
+      cleanupAdminStreams();
+      sessionStorage.removeItem("vp_adm_last_active");
+      auth.signOut().finally(() => {
+        document.getElementById("adminDashboardShell").style.display = "none";
+        document.getElementById("adminLoginBox").style.display = "block";
+      });
+    };
+
+    auth.onAuthStateChanged(user => {
+      const email = (user?.email || "").trim().toLowerCase();
+      if (user && email === ALLOWED_ADMIN_EMAIL) {
+        document.getElementById("adminLoginBox").style.display = "none";
+        document.getElementById("adminDashboardShell").style.display = "block";
+        document.getElementById("loggedAdminBadge").innerText = `Verified (${user.providerData?.[0]?.providerId || "auth"}): ${user.email}`;
+        setAuthError("", "");
+        startSessionWatchdog();
+        initAdminStreams();
+      } else {
+        stopSessionWatchdog();
+        cleanupAdminStreams();
+        if (user) {
+          auth.signOut();
+          setAuthError(`Unauthorized account (${email || "no-email"}) blocked.`);
+        }
+        document.getElementById("adminLoginBox").style.display = "block";
+        document.getElementById("adminDashboardShell").style.display = "none";
+      }
+    });
+
+    function syncPerGameStickyBadgesUI() {
+      GAME_KEYS.forEach(gk => {
+        const mode = (perGameStickyModes[gk] || "AUTO").toUpperCase();
+        const badge = document.getElementById("badge_" + gk);
+        if (badge) {
+          badge.innerText = "PERSISTENT: " + mode;
+          badge.className = "vp-sticky-badge " + (mode === "WIN" ? "vp-mode-win" : mode === "LOSE" ? "vp-mode-lose" : "vp-mode-auto");
+        }
+        ["LOSE", "WIN", "AUTO"].forEach(m => {
+          const btn = document.getElementById(`btn_${gk}_${m}`);
+          if (!btn) return;
+          btn.classList.remove("active-lose", "active-win", "active-auto");
+          if (m === mode) {
+            if (m === "LOSE") btn.classList.add("active-lose");
+            else if (m === "WIN") btn.classList.add("active-win");
+            else btn.classList.add("active-auto");
+          }
+        });
+      });
+    }
+
+    window.setPerGamePersistentMode = function(gameKey, mode) {
+      refreshSessionActivity();
+      const m = String(mode || "AUTO").toUpperCase();
+      perGameStickyModes[gameKey] = m;
+      syncPerGameStickyBadgesUI();
+
+      if (gameKey === "aviator") {
+        document.getElementById("adminAviatorDifficulty").value = m === "LOSE" ? "strict" : (m === "WIN" ? "generous" : "house_edge");
+      } else if (gameKey === "dragonTiger") {
+        const dtSel = document.getElementById("adminForceDtWinner");
+        const manualDt = ["dragon", "tiger", "tie", "LOWEST_BET"];
+        if (!manualDt.includes(dtSel.value) || m === "AUTO") {
+          dtSel.value = m === "LOSE" ? "ANTI_USER_BET" : (m === "WIN" ? "FAVOR_USER_BET" : "AUTO");
+        }
+        document.getElementById("adminDtWinRateInput").value = m === "LOSE" ? "5" : (m === "WIN" ? "85" : "45");
+      } else if (gameKey === "andarBahar") {
+        const abSel = document.getElementById("adminForceAbWinner");
+        const manualAb = ["andar", "bahar", "LOWEST_BET"];
+        if (!manualAb.includes(abSel.value) || m === "AUTO") {
+          abSel.value = m === "LOSE" ? "ANTI_USER_BET" : (m === "WIN" ? "FAVOR_USER_BET" : "AUTO");
+        }
+        document.getElementById("adminAbWinRateInput").value = m === "LOSE" ? "5" : (m === "WIN" ? "85" : "46");
+      } else if (gameKey === "mines") {
+        document.getElementById("adminMinesModeSelect").value = m === "LOSE" ? "STICKY_BOMB" : (m === "WIN" ? "SAFE_BOOST" : "AUTO");
+        document.getElementById("adminMinesEdgeInput").value = m === "LOSE" ? "35" : (m === "WIN" ? "4" : "8");
+      } else if (gameKey === "moneyComing") {
+        document.getElementById("adminMcForceMode").value = m === "LOSE" ? "BUST_0X" : (m === "WIN" ? "WIN_BOOST" : "AUTO");
+      } else if (gameKey === "headTails") {
+        const htSel = document.getElementById("adminHtForceSide");
+        const manualHt = ["head", "tail"];
+        if (!manualHt.includes(htSel.value) || m === "AUTO") {
+          htSel.value = m === "LOSE" ? "ANTI_USER_BET" : (m === "WIN" ? "FAVOR_USER_BET" : "AUTO");
+        }
+      }
+
+      saveAllUpgradedAdminControls(true);
+      triggerToastDisplay(`${gameKey.toUpperCase()} set to PERSISTENT ${m}!`);
+    };
+
+    window.vpAdminSetAllGamesSticky = function(mode) {
+      refreshSessionActivity();
+      const m = String(mode || "AUTO").toUpperCase();
+      GAME_KEYS.forEach(gk => {
+        perGameStickyModes[gk] = m;
+      });
+      syncPerGameStickyBadgesUI();
+      saveAllUpgradedAdminControls(true);
+      triggerToastDisplay(`ALL 6 GAMES set to PERSISTENT ${m}!`);
+    };
+
+    window.switchAdminSubView = function(tab) {
+      refreshSessionActivity();
+      const map = {
+        overview: ["adminTabOverview", "adminOverviewSection"],
+        tracker: ["adminTabTracker", "adminTrackerSection"],
+        deposits: ["adminTabDep", "adminDepositsSection"],
+        users: ["adminTabUsers", "adminUsersSection"],
+        codes: ["adminTabCodes", "adminCodesSection"],
+        nodes: ["adminTabNodes", "adminNodesSection"],
+        gameControl: ["adminTabGameControl", "adminGameControlSection"],
+        chat: ["adminTabChat", "adminChatSection"],
+        tickets: ["adminTabTickets", "adminTicketsSection"],
+        payments: ["adminTabPayments", "adminPaymentsSection"],
+        broadcast: ["adminTabBroadcast", "adminBroadcastSection"],
+        auditRisk: ["adminTabAuditRisk", "adminAuditRiskSection"],
+        modernOps: ["adminTabModernOps", "adminModernOpsSection"],
+        analytics: ["adminTabAnalytics", "adminAnalyticsSection"]
+      };
+      Object.keys(map).forEach(k => {
+        document.getElementById(map[k][0]).classList.toggle("active", k === tab);
+        document.getElementById(map[k][1]).style.display = k === tab ? "block" : "none";
+      });
+      if (tab === "codes") loadAdminGiftCodesManager();
+      if (tab === "nodes") renderAdminNodesManager();
+    };
+
+    function adminTransactionUserCard(userId, fallbackUsername) {
+      const u = userCache[userId] || {};
+      const show = v => v !== undefined && v !== null && String(v).trim() !== "" ? String(v) : "Not provided";
+      const username = u.username || fallbackUsername || userId || "Unknown user";
+      return `<div style="margin-top:8px;padding:9px;background:rgba(14,165,233,.08);border:1px solid rgba(56,189,248,.18);border-radius:9px;line-height:1.65;">
+        <b style="color:#7dd3fc;">User details</b><br>
+        Username: ${escapeHtml(username)}<br>
+        UID: ${escapeHtml(show(userId))}<br>
+        Email: ${escapeHtml(show(u.email))}<br>
+        Phone: ${escapeHtml(show(u.phone || u.phoneNumber || u.mobile || u.mobileNumber))}<br>
+        Wallet: Rs. ${escapeHtml(Number(u.balance || 0).toLocaleString())} | Cash: Rs. ${escapeHtml(Number(u.withdrawableBalance || 0).toLocaleString())} | Bonus: Rs. ${escapeHtml(Number(u.bonusBalance || 0).toLocaleString())}<br>
+        Account: ${u.isBlocked ? '<b style="color:#f87171;">Blocked</b>' : '<b style="color:#34d399;">Active</b>'}
+      </div>`;
+    }
+    function adminTransactionDate(value) {
+      try {
+        const date = value && typeof value.toDate === "function" ? value.toDate() : (value ? new Date(value) : null);
+        return date && !isNaN(date.getTime()) ? date.toLocaleString() : "Time unavailable";
+      } catch (_) { return "Time unavailable"; }
+    }
+    function renderAdminCommunityChat() {
+      const feed = document.getElementById("adminCommunityChatFeed");
+      if (!feed) return;
+      const query = (document.getElementById("adminChatSearchInput")?.value || "").trim().toLowerCase();
+      const filter = document.getElementById("adminChatFilterSelect")?.value || "all";
+      const pinnedText = String(adminCommunityChatPinnedText || "").trim();
+      const rows = adminCommunityChatCache.filter(item => {
+        const d = item.data || {}, text = String(d.text || ""), sender = String(d.senderName || "Member");
+        const matchesSearch = !query || (text + " " + sender).toLowerCase().includes(query);
+        const matchesFilter = filter === "admin" ? !!d.isAdmin : filter === "members" ? !d.isAdmin : filter === "pinned" ? (!!d.isPinned || (!!adminCommunityChatPinnedId && item.id === adminCommunityChatPinnedId) || (!!pinnedText && text === pinnedText)) : true;
+        return matchesSearch && matchesFilter;
+      });
+      const memberIds = new Set(adminCommunityChatCache.filter(x => !(x.data || {}).isAdmin).map(x => (x.data || {}).senderUid).filter(Boolean));
+      const reactionTotal = adminCommunityChatCache.reduce((sum,x) => {
+        const d=x.data || {};
+        return sum + Object.values(d.reactions || {}).reduce((n,v) => n + (Number(v) || 0),0)
+          + Object.values(d.adminReactions || {}).reduce((n,v) => n + (Number(v) || 0),0);
+      },0);
+      document.getElementById("adminChatStatMessages").textContent = adminCommunityChatCache.length;
+      document.getElementById("adminChatStatMembers").textContent = memberIds.size;
+      document.getElementById("adminChatStatReactions").textContent = reactionTotal;
+      if (!rows.length) { feed.innerHTML = '<p style="padding:18px;text-align:center;color:#94a3b8;font-size:11px;">No matching community messages.</p>'; return; }
+      feed.innerHTML = rows.map(item => {
+        const d = item.data || {}, reactions = d.reactions || {}, adminReactions = d.adminReactions || {}, stamp = adminTransactionDate(d.timestamp);
+        const isPinned = !!d.isPinned || (!!adminCommunityChatPinnedId && item.id === adminCommunityChatPinnedId) || (!!pinnedText && String(d.text || "") === pinnedText);
+        const safeId = escapeHtml(item.id);
+        const emojis = ["🔥","❤️","🚀","👍","😂"];
+        const reactionHtml = emojis.map(emoji => '<span class="admin-chat-reaction">' + emoji + ' ' + (Number(reactions[emoji]) || 0) + '</span>').join("");
+        const adminReactionHtml = emojis.filter(emoji => Number(adminReactions[emoji]) > 0).map(emoji => '<span class="admin-chat-admin-reaction">Admin ' + emoji + ' ' + Number(adminReactions[emoji]) + '</span>').join("");
+        const adminReactButtons = emojis.map((emoji,index) => '<div class="admin-chat-react-tool"><span>' + emoji + '</span><input type="number" min="1" step="1" value="1" inputmode="numeric" data-admin-react-amount="' + index + '" aria-label="Amount of ' + emoji + ' reactions to add"><button type="button" data-admin-react-save="' + index + '" data-message-id="' + safeId + '">Add</button></div>').join("");
+        return '<article class="admin-chat-message ' + (d.isAdmin ? 'admin-post' : '') + '">' +
+          '<div class="admin-chat-message-top"><div><b>' + escapeHtml(d.senderName || "Member") + '</b> ' + (d.isAdmin ? '<span class="admin-chat-role">OFFICIAL ADMIN</span>' : '<span class="admin-chat-member">MEMBER</span>') + '</div><time>' + escapeHtml(stamp) + '</time></div>' +
+          '<p class="admin-chat-message-text">' + escapeHtml(d.text || "") + '</p><div class="admin-chat-reactions-row">' + reactionHtml + '</div>' +
+          (adminReactionHtml ? '<div class="admin-chat-admin-reactions" aria-label="Admin reactions">' + adminReactionHtml + '</div>' : '') +
+          '<div class="admin-chat-react-tools" aria-label="Add separate admin reaction">' + adminReactButtons + '</div>' +
+          '<div class="admin-chat-actions"><button type="button" onclick="adminChatQuoteMessage(\'' + safeId + '\')"><i class="fa-solid fa-reply"></i> Reply</button>' +
+          '<button type="button" onclick="adminChatCopyMessage(\'' + safeId + '\')"><i class="fa-regular fa-copy"></i> Copy</button>' +
+          '<button type="button" class="' + (isPinned ? 'is-pinned' : '') + '" onclick="adminChatPinMessage(\'' + safeId + '\')"><i class="fa-solid fa-thumbtack"></i> ' + (isPinned ? 'Pinned' : 'Pin') + '</button>' +
+          '<button type="button" class="delete-action" onclick="adminChatDeleteMessage(\'' + safeId + '\')"><i class="fa-solid fa-trash"></i> Delete</button></div></article>';
+      }).join("");
+    }
+
+    window.adminChatAddReaction = function(id, emojiIndex, amount) {
+      refreshSessionActivity();
+      if (!auth.currentUser) return triggerToastDisplay("Admin session required.");
+      const emojis = ["🔥","❤️","🚀","👍","😂"];
+      const emoji = emojis[Number(emojiIndex)];
+      const addAmount = Number(amount);
+      if (!emoji || !Number.isSafeInteger(addAmount) || addAmount < 1) return triggerToastDisplay("Enter a whole number greater than 0.");
+      if (!adminCommunityChatCache.some(item => item.id === id)) return;
+      const messageRef = db.collection("community_chat").doc(id);
+      db.runTransaction(async transaction => {
+        const snap = await transaction.get(messageRef);
+        if (!snap.exists) throw new Error("MESSAGE_NOT_FOUND");
+        const data = snap.data() || {};
+        const next = { ...(data.adminReactions || {}) };
+        const current = Number(next[emoji]) || 0;
+        if (!Number.isSafeInteger(current) || current < 0 || !Number.isSafeInteger(current + addAmount)) throw new Error("INVALID_REACTION_TOTAL");
+        next[emoji] = current + addAmount;
+        transaction.update(messageRef, { adminReactions: next });
+      }).then(() => {
+        logAdminAction("Added " + addAmount + " admin " + emoji + " reactions to community message " + id);
+        triggerToastDisplay(addAmount + " " + emoji + " reactions added.");
+      }).catch(err => {
+        console.error("Admin chat reaction:",err);
+        triggerToastDisplay(err.message === "MESSAGE_NOT_FOUND" ? "Message no longer exists." : "Unable to save admin reactions.");
+      });
+    };
+
+    window.refreshAdminCommunityChat = function() {
+      const feed = document.getElementById("adminCommunityChatFeed");
+      if (feed && feed.dataset.adminReactionHandlerAttached !== "true") {
+        feed.dataset.adminReactionHandlerAttached = "true";
+        feed.addEventListener("click", event => {
+          const button = event.target.closest("button[data-admin-react-save][data-message-id]");
+          if (!button || !feed.contains(button)) return;
+          const tool = button.closest(".admin-chat-react-tool");
+          const amountInput = tool && tool.querySelector('input[data-admin-react-amount="' + button.dataset.adminReactSave + '"]');
+          if (!amountInput) return;
+          const amount = Number(amountInput.value);
+          if (!Number.isSafeInteger(amount) || amount < 1) {
+            triggerToastDisplay("Enter a whole number greater than 0.");
+            amountInput.focus();
+            return;
+          }
+          window.adminChatAddReaction(button.dataset.messageId, button.dataset.adminReactSave, amount);
+        });
+      }
+      if (typeof adminCommunityChatUnsubscribe === "function") { try { adminCommunityChatUnsubscribe(); } catch (_) {} }
+      adminCommunityChatUnsubscribe = db.collection("community_chat").orderBy("timestamp","desc").limit(100).onSnapshot(snap => {
+        adminCommunityChatCache = [];
+        snap.forEach(doc => adminCommunityChatCache.push({id:doc.id,data:doc.data() || {}}));
+        const status = document.getElementById("adminChatLiveStatus");
+        if (status) { status.textContent = "● LIVE"; status.style.color = "#10b981"; }
+        renderAdminCommunityChat();
+      }, err => {
+        console.error("Admin community chat listener:",err);
+        const status = document.getElementById("adminChatLiveStatus");
+        if (status) { status.textContent = "● CONNECTION ERROR"; status.style.color = "#f87171"; }
+        const target = document.getElementById("adminCommunityChatFeed");
+        if (target) target.textContent = "Unable to load chat messages. Check Firestore access and connection.";
+      });
+    };
+
+    window.adminChatQuoteMessage = function(id) {
+      const item = adminCommunityChatCache.find(x => x.id === id);
+      if (!item) return;
+      const input = document.getElementById("adminDirectChatMsgInput");
+      if (!input) return;
+      input.value = "@" + String((item.data || {}).senderName || "Member") + " ";
+      input.focus(); input.scrollIntoView({behavior:"smooth",block:"center"});
+    };
+
+    window.adminChatCopyMessage = async function(id) {
+      const item = adminCommunityChatCache.find(x => x.id === id);
+      if (!item) return;
+      const value = String((item.data || {}).text || "");
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(value);
+        else { const temp=document.createElement("textarea"); temp.value=value; document.body.appendChild(temp); temp.select(); document.execCommand("copy"); temp.remove(); }
+        triggerToastDisplay("Message copied.");
+      } catch (_) { triggerToastDisplay("Could not copy this message."); }
+    };
+
+    window.adminChatPinMessage = function(id) {
+      refreshSessionActivity();
+      const item = adminCommunityChatCache.find(x => x.id === id);
+      if (!item) return;
+      const text = String((item.data || {}).text || "").trim();
+      if (!text) return triggerToastDisplay("This message has no text to pin.");
+      if (!confirm("Pin this message for all users in Community Chat?")) return;
+      db.collection("system_settings").doc("chat_config").set({
+        pinnedMessage:text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"),pinnedMessageId:id,pinnedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+      },{merge:true}).then(() => {
+        adminCommunityChatPinnedText = text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+        adminCommunityChatPinnedId = id;
+        const input=document.getElementById("adminPinnedChatInput"); if(input) input.value=adminCommunityChatPinnedText;
+        renderAdminCommunityChat(); triggerToastDisplay("Message pinned for users.");
+        logAdminAction("Pinned community chat message: " + id);
+      }).catch(err => { console.error(err); triggerToastDisplay("Unable to pin message."); });
+    };
+
+    window.adminChatUnpinMessage = function() {
+      refreshSessionActivity();
+      if (!adminCommunityChatPinnedText && !adminCommunityChatPinnedId) return triggerToastDisplay("There is no pinned chat message.");
+      if (!confirm("Remove the pinned announcement from users' Community Chat?")) return;
+      db.collection("system_settings").doc("chat_config").set({
+        pinnedMessage:"",pinnedMessageId:firebase.firestore.FieldValue.delete(),pinnedAt:firebase.firestore.FieldValue.delete(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+      },{merge:true}).then(() => {
+        adminCommunityChatPinnedText = ""; adminCommunityChatPinnedId = "";
+        const input=document.getElementById("adminPinnedChatInput"); if(input) input.value="";
+        renderAdminCommunityChat(); triggerToastDisplay("Pinned announcement removed.");
+        logAdminAction("Unpinned community chat announcement.");
+      }).catch(err => { console.error(err); triggerToastDisplay("Unable to unpin announcement."); });
+    };
+
+    window.adminChatDeleteMessage = function(id) {
+      refreshSessionActivity();
+      if (!adminCommunityChatCache.some(x => x.id === id)) return;
+      if (!confirm("Delete this message for everyone? This cannot be undone.")) return;
+      db.collection("community_chat").doc(id).delete().then(() => {
+        triggerToastDisplay("Community message deleted."); logAdminAction("Deleted community chat message: " + id);
+      }).catch(err => { console.error(err); triggerToastDisplay("Unable to delete message."); });
+    };
+
+    function renderAdminPendingDeposits() {
+      const target = document.getElementById("adminPendingDepositsTrack");
+      if (!target) return;
+      let html = "";
+      pendingAdminDeposits.forEach(item => {
+        const d = item.data || {}, amt = Number(d.amount || 0);
+        html += `<div style="background:rgba(255,255,255,0.04);padding:10px;border-radius:10px;border-left:3px solid #f59e0b;">
+          <b>Deposit: Rs. ${escapeHtml(amt)} (${escapeHtml(d.gatewayChannel || "Gateway")})</b><br>
+          <span style="font-size:11px;color:#fde047;">Transaction ID: ${escapeHtml(d.transactionId || "N/A")}</span><br>
+          <span style="font-size:11px;color:#94a3b8;">Requested: ${escapeHtml(adminTransactionDate(d.timestamp))}</span>
+          ${adminTransactionUserCard(d.userId, d.username)}
+          <div style="display:flex;gap:6px;margin-top:8px;">
+            <button class="btn-primary btn-green" onclick="approveDepositReq('${escapeHtml(item.id)}','${escapeHtml(d.userId)}',${amt})" style="padding:5px 10px;">Approve</button>
+            <button class="btn-primary btn-red" onclick="rejectTransactionReq('deposits','${escapeHtml(item.id)}')" style="padding:5px 10px;">Reject</button>
+          </div>
+        </div>`;
+      });
+      target.innerHTML = html || "<p style='color:#94a3b8;'>No pending deposits.</p>";
+    }
+    function renderAdminPendingWithdrawals() {
+      const target = document.getElementById("adminPendingWithdrawalsTrack");
+      if (!target) return;
+      let html = "", pendingSum = 0;
+      pendingAdminWithdrawals.forEach(item => {
+        const w = item.data || {}, amt = Number(w.amount || 0);
+        pendingSum += amt;
+        const net = w.netPayout !== undefined ? Number(w.netPayout) : amt;
+        html += `<div style="background:rgba(255,255,255,0.04);padding:10px;border-radius:10px;border-left:3px solid #ef4444;">
+          <b>Withdraw: Rs. ${escapeHtml(amt)} | Net payout: Rs. ${escapeHtml(net.toFixed(2))}</b><br>
+          <span style="font-size:11px;color:#38bdf8;">Method: ${escapeHtml(w.method || "N/A")} — ${escapeHtml(w.title || "N/A")}</span><br>
+          <span style="font-size:11px;color:#fde68a;">Account / Number: ${escapeHtml(w.targetNo || "Not provided")}</span><br>
+          <span style="font-size:11px;color:#94a3b8;">Tax: ${escapeHtml(w.taxPercent ?? 0)}% | Requested: ${escapeHtml(adminTransactionDate(w.timestamp))}</span>
+          ${adminTransactionUserCard(w.userId, w.username)}
+          <div style="display:flex;gap:6px;margin-top:8px;">
+            <button class="btn-primary" onclick="approveWithdrawReq('${escapeHtml(item.id)}')" style="padding:5px 10px;">Mark Paid</button>
+            <button class="btn-primary btn-red" onclick="rejectWithdrawReq('${escapeHtml(item.id)}','${escapeHtml(w.userId)}',${amt})" style="padding:5px 10px;">Reject &amp; Refund</button>
+          </div>
+        </div>`;
+      });
+      target.innerHTML = html || "<p style='color:#94a3b8;'>No pending withdrawals.</p>";
+      const repPend = document.getElementById("repPendingWithdrawals");
+      if (repPend) repPend.innerText = "Rs. " + pendingSum.toLocaleString();
+    }
+
+    function initAdminStreams() {
+      if (streamsInitialized) return;
+      streamsInitialized = true;
+
+      unsubscribers.push(
+        db.collection("presence").orderBy("lastActive", "desc").onSnapshot(snap => {
+          let html = "";
+          const now = new Date();
+          snap.forEach(doc => {
+            const p = doc.data();
+            const lt = p.lastActive && typeof p.lastActive.toDate === "function" ? p.lastActive.toDate() : null;
+            if (lt && (now - lt) < 120000) {
+              html += `<div style="background:rgba(255,255,255,0.03); padding:10px; border-radius:10px; display:flex; justify-content:space-between;">
+                <div><b>${escapeHtml(p.username || doc.id)}</b> <span style="color:#10b981;">● Online</span><br><span style="font-size:10px; color:#94a3b8;">${escapeHtml(p.currentPage || "Home")}</span></div>
+                <span style="font-size:10px; color:#38bdf8;">${escapeHtml(lt.toLocaleTimeString())}</span>
+              </div>`;
+            }
+          });
+          document.getElementById("adminLiveTrackerFeed").innerHTML = html || "<p style='color:#94a3b8;'>No active users online.</p>";
+        }, err => console.error("Presence listener:", err))
+      );
+
+      unsubscribers.push(
+        db.collection("users").onSnapshot(snap => {
+          allAdminUsersCache = [];
+          userCache = {};
+          snap.forEach(doc => {
+            allAdminUsersCache.push({ id: doc.id, data: doc.data() });
+            userCache[doc.id] = doc.data();
+          });
+          renderAdminUsersFiltered();
+          renderAdminPendingDeposits();
+          renderAdminPendingWithdrawals();
+          document.getElementById("repMAU").innerText = snap.size;
+          document.getElementById("repDAU").innerText = Math.max(1, Math.floor(snap.size * 0.6));
+        }, err => console.error("Users listener:", err))
+      );
+
+      unsubscribers.push(
+        db.collection("deposits").where("status", "==", "pending").onSnapshot(snap => {
+          pendingAdminDeposits = [];
+          snap.forEach(doc => pendingAdminDeposits.push({ id: doc.id, data: doc.data() }));
+          renderAdminPendingDeposits();
+        }, err => console.error("Deposits listener:", err))
+      );
+
+      unsubscribers.push(
+        db.collection("withdrawals").where("status", "==", "pending").onSnapshot(snap => {
+          pendingAdminWithdrawals = [];
+          snap.forEach(doc => pendingAdminWithdrawals.push({ id: doc.id, data: doc.data() }));
+          renderAdminPendingWithdrawals();
+        }, err => console.error("Withdrawals listener:", err))
+      );
+
+      unsubscribers.push(
+        db.collection("support_tickets").orderBy("timestamp", "desc").onSnapshot(snap => {
+          let html = "";
+          snap.forEach(doc => {
+            const t = doc.data();
+            html += `<div style="background:rgba(255,255,255,0.03); padding:10px; border-radius:10px; border-left:3px solid #38bdf8;">
+              <b>${escapeHtml(t.subject || "Ticket")}</b> (${escapeHtml(t.username || t.userId || "")})<br><p style="margin:4px 0;">${escapeHtml(t.message || "")}</p>
+              ${t.adminReply ? `<span style="color:#10b981;">Replied: ${escapeHtml(t.adminReply)}</span>` : `<button class="btn-primary" onclick="adminReplySupportTicket('${escapeHtml(doc.id)}')" style="padding:4px 10px;">Reply</button>`}
+            </div>`;
+          });
+          document.getElementById("adminTicketsListFeed").innerHTML = html || "<p style='color:#94a3b8;'>No tickets.</p>";
+        }, err => console.error("Tickets listener:", err))
+      );
+
+      unsubscribers.push(
+        db.collection("node_configs").onSnapshot(snap => {
+          allNodesRecordsMap = {};
+          activeNodesMap = {};
+          snap.forEach(doc => {
+            const data = { id: doc.id, ...(doc.data() || {}) };
+            if (!data.nodeId) data.nodeId = doc.id;
+            allNodesRecordsMap[doc.id] = data;
+            if (!data.isDeleted) {
+              activeNodesMap[doc.id] = data;
+            }
+          });
+          renderAdminNodesManager();
+        }, err => console.error("Nodes listener:", err))
+      );
+
+      unsubscribers.push(
+        db.collection("system_settings").doc("payment_gateways").onSnapshot(doc => {
+          if (doc.exists) Object.assign(paymentGatewayMerchantConfig, doc.data());
+          loadSelectedPaymentDetailsAdmin();
+        }, err => console.error("Payment settings listener:", err))
+      );
+
+      unsubscribers.push(
+        db.collection("system_settings").doc("game_tax_config").onSnapshot(doc => {
+          if (!doc.exists) { syncPerGameStickyBadgesUI(); return; }
+          const d = doc.data();
+          if (d.perGameModes && typeof d.perGameModes === "object") {
+            perGameStickyModes = { ...perGameStickyModes, ...d.perGameModes };
+          }
+          if (d.aviatorDifficulty) document.getElementById("adminAviatorDifficulty").value = d.aviatorDifficulty;
+          if (d.maxCrashCap) document.getElementById("adminMaxCrashCapInput").value = d.maxCrashCap;
+          if (d.forceDtWinner) document.getElementById("adminForceDtWinner").value = d.forceDtWinner;
+          if (d.forceAbWinner) document.getElementById("adminForceAbWinner").value = d.forceAbWinner;
+          if (d.mcForceMode) document.getElementById("adminMcForceMode").value = d.mcForceMode;
+          if (d.htForceSide) document.getElementById("adminHtForceSide").value = d.htForceSide;
+          if (d.minesMode) document.getElementById("adminMinesModeSelect").value = d.minesMode;
+          if (d.dtPlayerWinPct !== undefined) document.getElementById("adminDtWinRateInput").value = d.dtPlayerWinPct;
+          if (d.abPlayerWinPct !== undefined) document.getElementById("adminAbWinRateInput").value = d.abPlayerWinPct;
+          if (d.minesHouseEdgePct !== undefined) document.getElementById("adminMinesEdgeInput").value = d.minesHouseEdgePct;
+          if (d.crowdBaseCount !== undefined) document.getElementById("adminCrowdBaseInput").value = d.crowdBaseCount;
+          if (d.weekdayTaxPercent !== undefined) document.getElementById("adminWithdrawTaxPct").value = d.weekdayTaxPercent;
+          document.getElementById("adminMaintenanceToggle").checked = Boolean(d.maintenanceMode);
+          if (d.gamesEnabled) {
+            document.getElementById("adminEnableAviatorToggle").checked = d.gamesEnabled.aviator !== false;
+            document.getElementById("adminEnableDtToggle").checked = d.gamesEnabled.dragonTiger !== false;
+            document.getElementById("adminEnableAbToggle").checked = d.gamesEnabled.andarBahar !== false;
+            document.getElementById("adminEnableMinesToggle").checked = d.gamesEnabled.mines !== false;
+            document.getElementById("adminEnableMcToggle").checked = d.gamesEnabled.moneyComing !== false;
+            document.getElementById("adminEnableHtToggle").checked = d.gamesEnabled.headTails !== false;
+          }
+          syncPerGameStickyBadgesUI();
+        }, err => console.error("Game config listener:", err))
+      );
+
+      unsubscribers.push(
+        db.collection("system_settings").doc("chat_config").onSnapshot(doc => {
+          if (!doc.exists) return;
+          const c = doc.data();
+          if (c.mode) document.getElementById("adminChatPermissionMode").value = c.mode;
+          if (typeof c.pinnedMessage === "string") {
+            document.getElementById("adminPinnedChatInput").value = c.pinnedMessage;
+            adminCommunityChatPinnedText = c.pinnedMessage;
+            adminCommunityChatPinnedId = c.pinnedMessageId || "";
+            renderAdminCommunityChat();
+          }
+        }, err => console.error("Chat config listener:", err))
+      );
+
+      if (typeof adminCommunityChatUnsubscribe !== "function") {
+        refreshAdminCommunityChat();
+        unsubscribers.push(() => { if (typeof adminCommunityChatUnsubscribe === "function") { adminCommunityChatUnsubscribe(); adminCommunityChatUnsubscribe = null; } });
+      }
+
+      unsubscribers.push(
+        db.collection("deposits").where("status", "==", "approved").onSnapshot(snap => {
+          let sum = 0;
+          snap.forEach(doc => {
+            if (!String(doc.data().gatewayChannel || "").includes("Profit")) {
+              sum += Number(doc.data().amount || 0);
+            }
+          });
+          document.getElementById("repTotalRevenue").innerText = "Rs. " + sum.toLocaleString();
+        }, err => console.error("Revenue listener:", err))
+      );
+    }
+
+    window.approveDepositReq = function(docId, userId, amount) {
+      refreshSessionActivity();
+      const numAmt = Number(amount);
+      if (!userId || isNaN(numAmt) || numAmt <= 0) {
+        return triggerToastDisplay("Invalid deposit user or amount.");
+      }
+      db.collection("users").doc(userId).get().then(doc => {
+        const hasDep = doc.exists ? Boolean(doc.data().hasDepositedBefore) : false;
+        const bonus = numAmt * (hasDep ? 0.04 : 0.08);
+        const batch = db.batch();
+        batch.update(db.collection("deposits").doc(docId), {
+          status: "approved",
+          approvedAt: firebase.firestore.FieldValue.serverTimestamp(),
+          approvedBy: ALLOWED_ADMIN_EMAIL
+        });
+        batch.set(db.collection("users").doc(userId), {
+          withdrawableBalance: firebase.firestore.FieldValue.increment(numAmt),
+          bonusBalance: firebase.firestore.FieldValue.increment(bonus),
+          balance: firebase.firestore.FieldValue.increment(numAmt + bonus),
+          hasDepositedBefore: true
+        }, { merge: true });
+        return batch.commit();
+      }).then(() => {
+        triggerToastDisplay("Deposit Approved!");
+        logAdminAction(`Approved deposit Rs.${numAmt} for ${userId}`);
+      }).catch(err => {
+        triggerToastDisplay("Failed to approve deposit.");
+        console.error(err);
+      });
+    };
+
+    window.rejectTransactionReq = function(col, docId) {
+      refreshSessionActivity();
+      db.collection(col).doc(docId).update({
+        status: "rejected",
+        rejectedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }).then(() => triggerToastDisplay("Rejected."));
+    };
+
+    window.approveWithdrawReq = function(docId) {
+      refreshSessionActivity();
+      db.collection("withdrawals").doc(docId).update({
+        status: "approved",
+        paidAt: firebase.firestore.FieldValue.serverTimestamp(),
+        paidBy: ALLOWED_ADMIN_EMAIL
+      }).then(() => {
+        triggerToastDisplay("Withdrawal Marked Paid!");
+        logAdminAction(`Marked withdrawal ${docId} as paid`);
+      });
+    };
+
+    window.rejectWithdrawReq = function(docId, userId, amt) {
+      refreshSessionActivity();
+      const numAmt = Number(amt);
+      if (!userId || isNaN(numAmt) || numAmt <= 0) {
+        return triggerToastDisplay("Invalid withdrawal user or amount.");
+      }
+      const batch = db.batch();
+      batch.update(db.collection("withdrawals").doc(docId), {
+        status: "rejected",
+        rejectedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      batch.set(db.collection("users").doc(userId), {
+        withdrawableBalance: firebase.firestore.FieldValue.increment(numAmt),
+        balance: firebase.firestore.FieldValue.increment(numAmt)
+      }, { merge: true });
+      batch.commit().then(() => {
+        triggerToastDisplay("Withdrawal Rejected & Refunded!");
+        logAdminAction(`Rejected & refunded Rs.${numAmt} for ${userId}`);
+      });
+    };
+
+    window.renderAdminUsersFiltered = function() {
+      const q = (document.getElementById("adminUserSearchInput")?.value || "").trim().toLowerCase();
+      const list = !q
+        ? allAdminUsersCache
+        : allAdminUsersCache.filter(x =>
+            (x.data.username || "").toLowerCase().includes(q) ||
+            (x.data.email || "").toLowerCase().includes(q)
+          );
+
+      document.getElementById("adminUsersTrack").innerHTML = list.map(({ id, data: u }) => {
+        const cash = u.withdrawableBalance ?? u.balance ?? 0;
+        const bonus = u.bonusBalance || 0;
+        const blocked = Boolean(u.isBlocked);
+        return `
+          <div style="background:rgba(255,255,255,0.03); padding:10px; border-radius:10px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <div>
+              <b>${escapeHtml(u.username || id)}</b> <span style="font-size:10px; color:#94a3b8;">(${escapeHtml(u.email || "no-email")})</span><br>
+              <span style="font-size:10px; color:#10b981;">Cash: Rs.${escapeHtml(cash)}</span> |
+              <span style="font-size:10px; color:#f59e0b;">Bonus: Rs.${escapeHtml(bonus)}</span>
+            </div>
+            <div style="display:flex; gap:5px;">
+              <button class="btn-primary btn-gold" onclick="adminAddBalanceToUser('${escapeHtml(id)}')" style="padding:4px 8px;">+Cash</button>
+              <button class="btn-primary ${blocked ? 'btn-green' : 'btn-red'}" onclick="adminToggleBlockUser('${escapeHtml(id)}', ${blocked})" style="padding:4px 8px;">${blocked ? 'Unblock' : 'Block'}</button>
+            </div>
+          </div>`;
+      }).join("") || "<p style='color:#94a3b8;'>No users found.</p>";
+    };
+
+    window.adminAddBalanceToUser = function(uid) {
+      refreshSessionActivity();
+      const uData = userCache[uid] || {};
+      const uname = uData.username || uid;
+      const raw = prompt(`Add Withdrawable Cash (PKR) to ${uname}:`);
+      if (raw === null) return;
+      const amt = parseFloat(raw);
+      if (!isNaN(amt) && amt > 0) {
+        db.collection("users").doc(uid).set({
+          withdrawableBalance: firebase.firestore.FieldValue.increment(amt),
+          balance: firebase.firestore.FieldValue.increment(amt)
+        }, { merge: true }).then(() => {
+          triggerToastDisplay(`Added Rs.${amt} to ${uname}`);
+          logAdminAction(`Added Rs.${amt} cash to ${uname} (${uid})`);
+        });
+      } else {
+        triggerToastDisplay("Enter a valid positive amount.");
+      }
+    };
+
+    window.adminToggleBlockUser = function(uid, cur) {
+      refreshSessionActivity();
+      const nextBlocked = !Boolean(cur);
+      db.collection("users").doc(uid).set({ isBlocked: nextBlocked }, { merge: true }).then(() => {
+        triggerToastDisplay(nextBlocked ? "User Blocked!" : "User Unblocked!");
+        logAdminAction(`${nextBlocked ? "Blocked" : "Unblocked"} user ${uid}`);
+      });
+    };
+
+    let adminGiftCodesCache = [];
+
+    window.loadAdminGiftCodesManager = function() {
+      const feed = document.getElementById("adminGiftCodesManagerFeed");
+      if (!feed) return;
+      feed.innerHTML = '<p style="color:#94a3b8;font-size:11px;">Loading promo codes...</p>';
+      db.collection("gift_codes").get().then(snap => {
+        adminGiftCodesCache = [];
+        snap.forEach(doc => adminGiftCodesCache.push({id:doc.id,data:doc.data() || {}}));
+        adminGiftCodesCache.sort((a,b) => String(a.id).localeCompare(String(b.id)));
+        renderAdminGiftCodesManager();
+      }).catch(err => {
+        console.error("Promo code manager load:",err);
+        feed.innerHTML = '<p style="color:#f87171;font-size:11px;">Unable to load promo codes. Check Firestore permissions.</p>';
+      });
+    };
+
+    window.renderAdminGiftCodesManager = function() {
+      const feed = document.getElementById("adminGiftCodesManagerFeed");
+      if (!feed) return;
+      const q = (document.getElementById("adminGiftCodesSearch")?.value || "").trim().toLowerCase();
+      const total = adminGiftCodesCache.length;
+      const active = adminGiftCodesCache.filter(x => x.data.active !== false).length;
+      const used = adminGiftCodesCache.reduce((n,x) => n + (Number(x.data.redeemedCount) || Object.keys(x.data.redeemedBy || {}).length),0);
+      const stats = document.getElementById("adminGiftCodesManagerStats");
+      if (stats) stats.textContent = total + " total codes · " + active + " active · " + (total-active) + " disabled · " + used + " total redemptions";
+      const rows = adminGiftCodesCache.filter(x => x.id.toLowerCase().includes(q));
+      if (!rows.length) { feed.innerHTML = '<p style="padding:14px;text-align:center;color:#94a3b8;font-size:11px;">No matching promo codes.</p>'; return; }
+      feed.innerHTML = rows.map(({id,data:d}) => {
+        const isActive = d.active !== false;
+        const redeemed = Number(d.redeemedCount) || Object.keys(d.redeemedBy || {}).length;
+        const max = Number(d.maxRedemptions) || 0;
+        const usage = max > 0 ? redeemed + " / " + max + " used" : redeemed + " used · unlimited";
+        const encodedId = encodeURIComponent(id);
+        const created = adminTransactionDate(d.timestamp);
+        return '<article class="admin-promo-card">' +
+          '<div class="admin-promo-head"><div><b>' + escapeHtml(id) + '</b><span class="admin-promo-status ' + (isActive ? 'active' : 'disabled') + '">' + (isActive ? 'ACTIVE' : 'DISABLED') + '</span></div><b class="admin-promo-amount">Rs. ' + escapeHtml(Number(d.amount || 0).toLocaleString()) + '</b></div>' +
+          '<div class="admin-promo-meta">' + escapeHtml(usage) + ' · Created: ' + escapeHtml(created) + '</div>' +
+          '<div class="admin-promo-actions">' +
+          '<button type="button" onclick="adminEditGiftCode(decodeURIComponent(\'' + encodedId + '\'))"><i class="fa-solid fa-pen"></i> Edit</button>' +
+          '<button type="button" onclick="adminToggleGiftCode(decodeURIComponent(\'' + encodedId + '\'),' + isActive + ')">' + (isActive ? 'Disable' : 'Enable') + '</button>' +
+          '<button type="button" class="danger" onclick="adminDeleteGiftCode(decodeURIComponent(\'' + encodedId + '\'))"><i class="fa-solid fa-trash"></i> Delete</button>' +
+          '</div></article>';
+      }).join("");
+    };
+
+    window.adminEditGiftCode = function(codeId) {
+      refreshSessionActivity();
+      const item = adminGiftCodesCache.find(x => x.id === codeId);
+      if (!item) return triggerToastDisplay("Promo code not found. Refresh the list.");
+      const current = item.data || {};
+      const amountRaw = prompt("New bonus amount in PKR:",String(current.amount || ""));
+      if (amountRaw === null) return;
+      const amount = Number(amountRaw);
+      if (!Number.isFinite(amount) || amount <= 0) return triggerToastDisplay("Enter a valid bonus amount.");
+      const limitRaw = prompt("Maximum redemptions (0 = unlimited):",String(current.maxRedemptions || 0));
+      if (limitRaw === null) return;
+      const maxRedemptions = Number(limitRaw);
+      const redeemed = Number(current.redeemedCount) || Object.keys(current.redeemedBy || {}).length;
+      if (!Number.isInteger(maxRedemptions) || maxRedemptions < 0 || (maxRedemptions > 0 && maxRedemptions < redeemed)) {
+        return triggerToastDisplay("Limit must be 0 (unlimited) or at least the number already redeemed.");
+      }
+      db.collection("gift_codes").doc(codeId).update({amount,maxRedemptions,updatedAt:firebase.firestore.FieldValue.serverTimestamp()}).then(() => {
+        triggerToastDisplay(codeId + " updated.");
+        logAdminAction("Updated gift code " + codeId + " (Rs." + amount + ", max " + (maxRedemptions || "unlimited") + ")");
+        loadAdminGiftCodesManager();
+      }).catch(err => { console.error(err); triggerToastDisplay("Unable to update promo code."); });
+    };
+
+    window.adminToggleGiftCode = function(codeId,currentActive) {
+      refreshSessionActivity();
+      db.collection("gift_codes").doc(codeId).update({active:!currentActive,updatedAt:firebase.firestore.FieldValue.serverTimestamp()}).then(() => {
+        triggerToastDisplay(codeId + (currentActive ? " disabled." : " enabled."));
+        logAdminAction((currentActive ? "Disabled" : "Enabled") + " gift code " + codeId);
+        loadAdminGiftCodesManager();
+      }).catch(err => { console.error(err); triggerToastDisplay("Unable to change promo status."); });
+    };
+
+    window.adminDeleteGiftCode = function(codeId) {
+      refreshSessionActivity();
+      const item = adminGiftCodesCache.find(x => x.id === codeId);
+      if (!item) return triggerToastDisplay("Promo code not found. Refresh the list.");
+      const redeemed = Number(item.data.redeemedCount) || Object.keys(item.data.redeemedBy || {}).length;
+      if (!confirm("Permanently delete " + codeId + "? It has " + redeemed + " redemption(s). Existing credited bonuses will NOT be reversed. This cannot be undone.")) return;
+      db.collection("gift_codes").doc(codeId).delete().then(() => {
+        triggerToastDisplay(codeId + " deleted.");
+        logAdminAction("Deleted gift code " + codeId + " (historical credited bonuses unchanged)");
+        loadAdminGiftCodesManager();
+      }).catch(err => { console.error(err); triggerToastDisplay("Unable to delete promo code."); });
+    };
+
+    window.createCustomBonusCode = function() {
+      refreshSessionActivity();
+      const code = document.getElementById("adminGiftCode").value.trim().toUpperCase();
+      const amt = Number(document.getElementById("adminGiftAmount").value);
+      const maxRaw = document.getElementById("adminGiftMaxRedemptions").value;
+      const maxRedemptions = maxRaw.trim() === "" ? 500 : Number(maxRaw);
+      if (!/^[A-Z0-9_-]{3,32}$/.test(code) || !Number.isFinite(amt) || amt <= 0 || !Number.isInteger(maxRedemptions) || maxRedemptions < 0) {
+        return triggerToastDisplay("Use a 3–32 character code, valid bonus amount and limit (0 = unlimited).");
+      }
+      const codeRef = db.collection("gift_codes").doc(code);
+      db.runTransaction(async tx => {
+        const existing = await tx.get(codeRef);
+        if (existing.exists) throw new Error("CODE_EXISTS");
+        tx.set(codeRef,{
+          code,amount:amt,maxRedemptions,redeemedBy:{},redeemedCount:0,active:true,isRedeemed:false,
+          timestamp:firebase.firestore.FieldValue.serverTimestamp()
+        });
+      }).then(() => {
+        triggerToastDisplay("Gift Code " + code + " created!");
+        logAdminAction("Created gift code " + code + " (Rs." + amt + ", max " + (maxRedemptions || "unlimited") + ")");
+        document.getElementById("adminGiftCode").value = "";
+        document.getElementById("adminGiftAmount").value = "";
+        loadAdminGiftCodesManager();
+      }).catch(err => {
+        if (err.message === "CODE_EXISTS") return triggerToastDisplay("This code already exists. Edit the existing code instead.");
+        console.error(err); triggerToastDisplay("Unable to create gift code.");
+      });
+    };
+
+    function formatNodeCategoryLabel(cat) {
+      if (cat === "special") return "Special Rigs";
+      if (cat === "offer") return "Exclusive Offers";
+      return "Normal Pods";
+    }
+
+    window.resetNodeEditorForm = function() {
+      const origInput = document.getElementById("editingOriginalNodeId");
+      const labelEl = document.getElementById("nodeEditorModeLabel");
+      const cancelBtn = document.getElementById("cancelNodeEditBtn");
+      const submitBtn = document.getElementById("saveNodeSubmitBtn");
+      if (origInput) origInput.value = "";
+      if (labelEl) labelEl.innerHTML = '<i class="fa-solid fa-plus-circle"></i> Add New Node';
+      if (cancelBtn) cancelBtn.style.display = "none";
+      if (submitBtn) submitBtn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Save / Add Live Node';
+      const nameEl = document.getElementById("editNodeName");
+      const priceEl = document.getElementById("editNodePrice");
+      const dailyEl = document.getElementById("editNodeDaily");
+      const durEl = document.getElementById("editNodeDuration");
+      const imgEl = document.getElementById("editNodeImg");
+      if (nameEl) nameEl.value = "";
+      if (priceEl) priceEl.value = "";
+      if (dailyEl) dailyEl.value = "";
+      if (durEl) durEl.value = "";
+      if (imgEl) imgEl.value = "";
+    };
+
+    window.startEditNodeConfig = function(encodedNodeId) {
+      refreshSessionActivity();
+      const targetId = decodeURIComponent(encodedNodeId || "");
+      const node = allNodesRecordsMap[targetId] || activeNodesMap[targetId];
+      if (!node) {
+        return triggerToastDisplay("Node not found. Refresh and try again.");
+      }
+      const actualId = node.nodeId || node.id || targetId;
+      document.getElementById("editingOriginalNodeId").value = actualId;
+      document.getElementById("editNodeCategory").value = node.category || "normal";
+      document.getElementById("editNodeName").value = actualId;
+      document.getElementById("editNodePrice").value = node.cost ?? "";
+      document.getElementById("editNodeDaily").value = node.dailyYield ?? "";
+      document.getElementById("editNodeDuration").value = node.duration ?? 30;
+      document.getElementById("editNodeImg").value = node.imageUrl || "";
+
+      const labelEl = document.getElementById("nodeEditorModeLabel");
+      const cancelBtn = document.getElementById("cancelNodeEditBtn");
+      const submitBtn = document.getElementById("saveNodeSubmitBtn");
+      if (labelEl) labelEl.innerHTML = `<i class="fa-solid fa-pen-to-square"></i> Editing Node: <span style="color:#6ee7b7;">${escapeHtml(actualId)}</span>`;
+      if (cancelBtn) cancelBtn.style.display = "inline-flex";
+      if (submitBtn) submitBtn.innerHTML = '<i class="fa-solid fa-check"></i> Update Node';
+
+      const editorCard = document.getElementById("nodeEditorModeLabel")?.closest(".game-ctrl-card");
+      if (editorCard) editorCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      triggerToastDisplay(`Editing ${actualId}`);
+    };
+
+    window.renderAdminNodesManager = function() {
+      const listEl = document.getElementById("adminExistingNodesList");
+      const statsEl = document.getElementById("adminNodesStatsBadge");
+      if (!listEl) return;
+
+      const searchQ = (document.getElementById("adminNodeSearchInput")?.value || "").trim().toLowerCase();
+      const catFilter = document.getElementById("adminNodeCategoryFilter")?.value || "all";
+      const showDeleted = Boolean(document.getElementById("adminShowDeletedNodesToggle")?.checked);
+
+      const allItems = Object.values(allNodesRecordsMap);
+      const activeCount = allItems.filter(n => !n.isDeleted).length;
+      const deletedCount = allItems.filter(n => Boolean(n.isDeleted)).length;
+
+      if (statsEl) {
+        statsEl.textContent = `${activeCount} active · ${deletedCount} deleted`;
+      }
+
+      const filtered = allItems
+        .filter(n => showDeleted ? true : !n.isDeleted)
+        .filter(n => catFilter === "all" || (n.category || "normal") === catFilter)
+        .filter(n => {
+          if (!searchQ) return true;
+          const idText = String(n.nodeId || n.id || "").toLowerCase();
+          const catText = String(n.category || "normal").toLowerCase();
+          return idText.includes(searchQ) || catText.includes(searchQ);
+        })
+        .sort((a, b) => {
+          if (Boolean(a.isDeleted) !== Boolean(b.isDeleted)) {
+            return a.isDeleted ? 1 : -1;
+          }
+          return String(a.nodeId || a.id || "").localeCompare(String(b.nodeId || b.id || ""));
+        });
+
+      if (!filtered.length) {
+        listEl.innerHTML = "<p style='color:#94a3b8; padding:10px 0;'>No matching nodes found.</p>";
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(n => {
+        const nid = n.nodeId || n.id || "";
+        const encodedId = encodeURIComponent(nid);
+        const cat = n.category || "normal";
+        const isDeleted = Boolean(n.isDeleted);
+        const dur = Number(n.duration || 30);
+        const costNum = Number(n.cost || 0);
+        const dailyNum = Number(n.dailyYield || 0);
+        const statusBadge = isDeleted
+          ? `<span class="vp-sticky-badge vp-mode-lose" style="margin-left:6px;">DELETED</span>`
+          : `<span class="vp-sticky-badge vp-mode-win" style="margin-left:6px;">ACTIVE</span>`;
+
+        return `
+          <div style="background:rgba(255,255,255,0.04); padding:10px 12px; border-radius:12px; border:1px solid ${isDeleted ? 'rgba(239,68,68,0.28)' : 'rgba(56,189,248,0.16)'}; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; opacity:${isDeleted ? '0.78' : '1'};">
+            <div style="min-width:0; flex:1;">
+              <div style="display:flex; align-items:center; flex-wrap:wrap; gap:4px;">
+                <b style="font-size:12px; color:#f8fafc;">${escapeHtml(nid)}</b>
+                <span style="font-size:10px; color:#7dd3fc;">(${escapeHtml(formatNodeCategoryLabel(cat))})</span>
+                ${statusBadge}
+              </div>
+              <div style="font-size:11px; color:#cbd5e1; margin-top:4px;">
+                Cost: <b style="color:#fbbf24;">Rs. ${escapeHtml(costNum.toLocaleString())}</b> ·
+                Daily: <b style="color:#34d399;">+Rs. ${escapeHtml(dailyNum.toLocaleString())}/d</b> ·
+                Duration: <b>${escapeHtml(dur)}d</b>
+                ${n.imageUrl ? `· <span style="color:#94a3b8;">Has image</span>` : ""}
+              </div>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn-primary" style="padding:5px 10px; font-size:11px;" onclick="startEditNodeConfig('${encodedId}')">
+                <i class="fa-solid fa-pen"></i> Edit
+              </button>
+              ${isDeleted
+                ? `<button type="button" class="btn-primary btn-green" style="padding:5px 10px; font-size:11px;" onclick="restoreNodeConfigOverride('${encodedId}')"><i class="fa-solid fa-rotate-left"></i> Restore</button>`
+                : `<button type="button" class="btn-primary btn-red" style="padding:5px 10px; font-size:11px;" onclick="deleteNodeConfigOverride('${encodedId}')"><i class="fa-solid fa-trash"></i> Delete</button>`
+              }
+            </div>
+          </div>`;
+      }).join("");
+    };
+
+    window.saveNodeConfigOverride = function() {
+      refreshSessionActivity();
+      const prevId = (document.getElementById("editingOriginalNodeId")?.value || "").trim();
+      const category = document.getElementById("editNodeCategory").value;
+      const nodeId = document.getElementById("editNodeName").value.trim();
+      const cost = parseFloat(document.getElementById("editNodePrice").value);
+      const dailyYield = parseFloat(document.getElementById("editNodeDaily").value);
+      const duration = parseInt(document.getElementById("editNodeDuration").value, 10) || 30;
+      const imageUrl = document.getElementById("editNodeImg").value.trim();
+
+      if (!nodeId || isNaN(cost) || cost < 0 || isNaN(dailyYield) || dailyYield < 0 || duration < 1) {
+        return triggerToastDisplay("Fill valid Node name, cost, daily yield & duration.");
+      }
+
+      const payload = {
+        nodeId,
+        category,
+        cost,
+        dailyYield,
+        duration,
+        isDeleted: false,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      };
+      if (imageUrl) {
+        payload.imageUrl = imageUrl;
+      } else if (prevId) {
+        payload.imageUrl = firebase.firestore.FieldValue.delete();
+      }
+
+      const writePromise = db.collection("node_configs").doc(nodeId).set(payload, { merge: true }).then(() => {
+        if (prevId && prevId !== nodeId) {
+          return db.collection("node_configs").doc(prevId).set({
+            nodeId: prevId,
+            isDeleted: true,
+            renamedTo: nodeId,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true });
+        }
+      });
+
+      writePromise.then(() => {
+        triggerToastDisplay(prevId ? `Updated ${nodeId}!` : `Saved ${nodeId}!`);
+        logAdminAction(`${prevId ? "Updated" : "Saved"} node ${nodeId} (${category}, Rs.${cost}, +Rs.${dailyYield}/d, ${duration}d)`);
+        resetNodeEditorForm();
+      }).catch(err => {
+        console.error("Save node error:", err);
+        triggerToastDisplay("Unable to save node.");
+      });
+    };
+
+    window.deleteNodeConfigOverride = function(encodedNodeId) {
+      refreshSessionActivity();
+      const nodeId = decodeURIComponent(encodedNodeId || "");
+      if (!nodeId) return;
+      if (!confirm(`Delete node "${nodeId}"? It will be marked deleted in live configs.`)) return;
+      db.collection("node_configs").doc(nodeId).set({
+        nodeId,
+        isDeleted: true,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true }).then(() => {
+        const currentEditId = (document.getElementById("editingOriginalNodeId")?.value || "").trim();
+        if (currentEditId === nodeId) resetNodeEditorForm();
+        triggerToastDisplay(`Removed ${nodeId}`);
+        logAdminAction(`Deleted node ${nodeId}`);
+      }).catch(err => {
+        console.error("Delete node error:", err);
+        triggerToastDisplay("Unable to delete node.");
+      });
+    };
+
+    window.restoreNodeConfigOverride = function(encodedNodeId) {
+      refreshSessionActivity();
+      const nodeId = decodeURIComponent(encodedNodeId || "");
+      if (!nodeId) return;
+      db.collection("node_configs").doc(nodeId).set({
+        nodeId,
+        isDeleted: false,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true }).then(() => {
+        triggerToastDisplay(`Restored ${nodeId}`);
+        logAdminAction(`Restored node ${nodeId}`);
+      }).catch(err => {
+        console.error("Restore node error:", err);
+        triggerToastDisplay("Unable to restore node.");
+      });
+    };
+
+    window.saveAllUpgradedAdminControls = function(silentToast = false) {
+      refreshSessionActivity();
+      const forcedCrashRaw = parseFloat(document.getElementById("adminForceCrashInput").value);
+      const hasExplicitCrash = !isNaN(forcedCrashRaw) && forcedCrashRaw >= 1;
+      const minesModeVal = document.getElementById("adminMinesModeSelect").value;
+
+      const payload = {
+        perGameModes: { ...perGameStickyModes },
+        aviatorDifficulty: document.getElementById("adminAviatorDifficulty").value,
+        maxCrashCap: parseFloat(document.getElementById("adminMaxCrashCapInput").value) || 500,
+        forceDtWinner: document.getElementById("adminForceDtWinner").value,
+        forceAbWinner: document.getElementById("adminForceAbWinner").value,
+        mcForceMode: document.getElementById("adminMcForceMode").value,
+        htForceSide: document.getElementById("adminHtForceSide").value,
+        minesMode: minesModeVal,
+        dtPlayerWinPct: parseFloat(document.getElementById("adminDtWinRateInput").value) || 45,
+        abPlayerWinPct: parseFloat(document.getElementById("adminAbWinRateInput").value) || 46,
+        minesHouseEdgePct: parseFloat(document.getElementById("adminMinesEdgeInput").value) || 8,
+        crowdBaseCount: parseInt(document.getElementById("adminCrowdBaseInput").value, 10) || 280,
+        weekdayTaxPercent: parseFloat(document.getElementById("adminWithdrawTaxPct").value) || 10,
+        forceNextMineBomb: perGameStickyModes.mines === "LOSE" || minesModeVal === "STICKY_BOMB",
+        maintenanceMode: document.getElementById("adminMaintenanceToggle").checked,
+        gamesEnabled: {
+          aviator: document.getElementById("adminEnableAviatorToggle").checked,
+          dragonTiger: document.getElementById("adminEnableDtToggle").checked,
+          andarBahar: document.getElementById("adminEnableAbToggle").checked,
+          mines: document.getElementById("adminEnableMinesToggle").checked,
+          moneyComing: document.getElementById("adminEnableMcToggle").checked,
+          headTails: document.getElementById("adminEnableHtToggle").checked
+        },
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      };
+
+      if (hasExplicitCrash) {
+        payload.forcedCrashPoint = forcedCrashRaw;
+      }
+
+      Promise.all([
+        db.collection("system_settings").doc("game_tax_config").set(payload, { merge: true }),
+        db.collection("system_settings").doc("chat_config").set({
+          mode: document.getElementById("adminChatPermissionMode").value,
+          pinnedMessage: document.getElementById("adminPinnedChatInput").value.trim(),
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true })
+      ]).then(() => {
+        if (hasExplicitCrash) document.getElementById("adminForceCrashInput").value = "";
+        if (!silentToast) triggerToastDisplay("All Persistent Game, Tax & Chat Settings Saved!");
+        logAdminAction("Saved game/tax/chat config: " + JSON.stringify(perGameStickyModes));
+      }).catch(err => {
+        triggerToastDisplay("Error saving settings.");
+        console.error(err);
+      });
+    };
+
+    window.adminSaveChatSettings = function() {
+      refreshSessionActivity();
+      db.collection("system_settings").doc("chat_config").set({
+        mode: document.getElementById("adminChatPermissionMode").value,
+        pinnedMessage: document.getElementById("adminPinnedChatInput").value.trim(),
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true }).then(() => {
+        triggerToastDisplay("Community chat settings saved!");
+        logAdminAction("Saved community chat settings");
+      }).catch(err => { console.error(err); triggerToastDisplay("Unable to save chat settings."); });
+    };
+
+    window.sendOfficialAdminChat = function() {
+      refreshSessionActivity();
+      const inp = document.getElementById("adminDirectChatMsgInput");
+      const text = inp.value.trim();
+      if (!text) return;
+      inp.value = "";
+      db.collection("community_chat").add({
+        senderUid: auth.currentUser?.uid || "ADMIN",
+        senderName: "OFFICIAL ADMIN",
+        isAdmin: true,
+        text,
+        reactions: { "🔥": 0, "❤️": 0, "🚀": 0, "👍": 0, "😂": 0 },
+        reactedUsers: {},
+        timestamp: firebase.firestore.FieldValue.serverTimestamp()
+      }).then(() => {
+        triggerToastDisplay("Admin Chat Sent!");
+        logAdminAction(`Sent official chat: "${text}"`);
+      });
+    };
+
+    window.adminReplySupportTicket = function(id) {
+      refreshSessionActivity();
+      const reply = prompt("Enter reply to user:");
+      if (reply && reply.trim()) {
+        db.collection("support_tickets").doc(id).update({
+          adminReply: reply.trim(),
+          status: "resolved",
+          repliedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }).then(() => {
+          triggerToastDisplay("Reply Sent!");
+          logAdminAction(`Replied to ticket ${id}`);
+        });
+      }
+    };
+
+    window.loadSelectedPaymentDetailsAdmin = function() {
+      const m = document.getElementById("adminPaymentSelect").value;
+      const c = paymentGatewayMerchantConfig[m] || { title: "", number: "" };
+      document.getElementById("adminPayTitle").value = c.title || "";
+      document.getElementById("adminPayNumber").value = c.number || "";
+    };
+
+    window.updatePaymentMethodDetailsAdmin = function() {
+      refreshSessionActivity();
+      const m = document.getElementById("adminPaymentSelect").value;
+      const title = document.getElementById("adminPayTitle").value.trim();
+      const number = document.getElementById("adminPayNumber").value.trim();
+      if (!title || !number) return triggerToastDisplay("Enter title & number.");
+      db.collection("system_settings").doc("payment_gateways").set({
+        [m]: { title, number }
+      }, { merge: true }).then(() => {
+        triggerToastDisplay("Payment Updated!");
+        logAdminAction(`Updated ${m} details`);
+      });
+    };
+
+    window.dispatchGlobalBroadcast = function() {
+      refreshSessionActivity();
+      const title = document.getElementById("broadcastTitleInput").value.trim();
+      const message = document.getElementById("broadcastMessageInput").value.trim();
+      if (!title || !message) return triggerToastDisplay("Enter title & message.");
+      db.collection("broadcasts").add({
+        title,
+        message,
+        timestamp: firebase.firestore.FieldValue.serverTimestamp()
+      }).then(() => {
+        triggerToastDisplay("Broadcast Sent!");
+        logAdminAction(`Broadcasted: "${title}"`);
+        document.getElementById("broadcastTitleInput").value = "";
+        document.getElementById("broadcastMessageInput").value = "";
+      });
+    };
+
+    window.adminApplyQuickWalletAdjust = function() {
+      refreshSessionActivity();
+      const q = document.getElementById("adminQuickUserLookupInput").value.trim().toLowerCase();
+      const cash = parseFloat(document.getElementById("adminQuickCashDelta").value || "0") || 0;
+      const bonus = parseFloat(document.getElementById("adminQuickBonusDelta").value || "0") || 0;
+      const reason = document.getElementById("adminQuickAdjustReason").value.trim();
+
+      const uid = Object.keys(userCache).find(id =>
+        id.toLowerCase() === q ||
+        (userCache[id].username || "").toLowerCase() === q ||
+        (userCache[id].email || "").toLowerCase() === q
+      );
+
+      if (!uid || (!cash && !bonus)) {
+        return triggerToastDisplay("Valid user (UID, username, or email) and non-zero amount required.");
+      }
+
+      const upd = {};
+      if (cash) {
+        upd.withdrawableBalance = firebase.firestore.FieldValue.increment(cash);
+        upd.balance = firebase.firestore.FieldValue.increment(cash);
+      }
+      if (bonus) {
+        upd.bonusBalance = firebase.firestore.FieldValue.increment(bonus);
+      }
+
+      db.collection("users").doc(uid).set(upd, { merge: true }).then(() => {
+        triggerToastDisplay("Wallet Updated!");
+        const label = userCache[uid].username || uid;
+        logAdminAction(`Adjusted ${label}: Cash ${cash}, Bonus ${bonus}${reason ? " (" + reason + ")" : ""}`);
+        document.getElementById("adminQuickCashDelta").value = "";
+        document.getElementById("adminQuickBonusDelta").value = "";
+        document.getElementById("adminQuickAdjustReason").value = "";
+      });
+    };
+
+    window.vpAdminEmergencyFreezeAll = function(freeze) {
+      refreshSessionActivity();
+      const en = !freeze;
+      db.collection("system_settings").doc("game_tax_config").set({
+        gamesEnabled: {
+          aviator: en,
+          dragonTiger: en,
+          andarBahar: en,
+          mines: en,
+          moneyComing: en,
+          headTails: en
+        }
+      }, { merge: true }).then(() => {
+        triggerToastDisplay(freeze ? "All Games Frozen!" : "All Games Re-enabled!");
+        logAdminAction(freeze ? "Froze all games" : "Unfroze all games");
+      });
+    };
+
+    window.vpAdminAutoGenerateGiftCode = function() {
+      refreshSessionActivity();
+      const code = "VP" + Math.floor(100000 + Math.random() * 899999);
+      db.collection("gift_codes").doc(code).set({
+        code,
+        amount: 100,
+        maxRedemptions: 500,
+        redeemedBy: {},
+        redeemedCount: 0,
+        active: true,
+        timestamp: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true }).then(() => {
+        triggerToastDisplay(`Generated & Saved Code: ${code} (Rs. 100)`);
+        logAdminAction(`Auto-generated gift code ${code}`);
+      });
+    };
+
+    syncPerGameStickyBadgesUI();
+    checkLockoutStatus();
+  </script>
+
+<script id="vp-admin-dt-ab-sync-fix">
+(function () {
+  function syncDtAbInputsFromMode(gameKey, mode) {
+    const m = String(mode || "AUTO").toUpperCase();
+    const manualDt = ["dragon", "tiger", "tie", "LOWEST_BET"];
+    const manualAb = ["andar", "bahar", "LOWEST_BET"];
+    if (gameKey === "dragonTiger") {
+      const sel = document.getElementById("adminForceDtWinner");
+      const rate = document.getElementById("adminDtWinRateInput");
+      if (sel && m !== "AUTO" && !manualDt.includes(sel.value)) {
+        sel.value = m === "LOSE" ? "ANTI_USER_BET" : "FAVOR_USER_BET";
+      }
+      if (rate) rate.value = m === "LOSE" ? "5" : (m === "WIN" ? "85" : (rate.value || "45"));
+    }
+    if (gameKey === "andarBahar") {
+      const sel = document.getElementById("adminForceAbWinner");
+      const rate = document.getElementById("adminAbWinRateInput");
+      if (sel && m !== "AUTO" && !manualAb.includes(sel.value)) {
+        sel.value = m === "LOSE" ? "ANTI_USER_BET" : "FAVOR_USER_BET";
+      }
+      if (rate) rate.value = m === "LOSE" ? "5" : (m === "WIN" ? "85" : (rate.value || "46"));
+    }
+  }
+
+  const origSetMode = window.setPerGamePersistentMode;
+  if (typeof origSetMode === "function" && !origSetMode.__vpDtAbWrapped) {
+    window.setPerGamePersistentMode = function (gameKey, mode) {
+      syncDtAbInputsFromMode(gameKey, mode);
+      return origSetMode.apply(this, arguments);
+    };
+    window.setPerGamePersistentMode.__vpDtAbWrapped = true;
+  }
+
+  const origSave = window.saveAllUpgradedAdminControls;
+  if (typeof origSave === "function" && !origSave.__vpDtAbWrapped) {
+    window.saveAllUpgradedAdminControls = function (silentToast) {
+      if (typeof perGameStickyModes === "object" && perGameStickyModes) {
+        syncDtAbInputsFromMode("dragonTiger", perGameStickyModes.dragonTiger);
+        syncDtAbInputsFromMode("andarBahar", perGameStickyModes.andarBahar);
+      }
+      return origSave.apply(this, arguments);
+    };
+    window.saveAllUpgradedAdminControls.__vpDtAbWrapped = true;
+  }
+})();
+</script>
+
+</body>
+</html>
