@@ -1753,6 +1753,21 @@
         db.collection("node_configs").onSnapshot(snap => {
           allNodesRecordsMap = {};
           activeNodesMap = {};
+          // Mirror the website's built-in catalog so admins can edit legacy nodes
+          // even before a Firestore override document has ever been created.
+          const builtInWebsiteNodes = [
+            { nodeId: "Pod Alpha-1", category: "normal", currency: "PKR", cost: 200, dailyYield: 16, duration: 30, sortOrder: 10 },
+            { nodeId: "Pod Alpha-2", category: "normal", currency: "PKR", cost: 500, dailyYield: 42, duration: 30, sortOrder: 20 },
+            { nodeId: "Pod Alpha-3", category: "normal", currency: "PKR", cost: 800, dailyYield: 70, duration: 30, sortOrder: 30 },
+            { nodeId: "Pod Alpha-4", category: "normal", currency: "PKR", cost: 1200, dailyYield: 105, duration: 30, sortOrder: 40 },
+            { nodeId: "Rig Stratum-1", category: "special", currency: "PKR", cost: 4000, dailyYield: 380, duration: 30, sortOrder: 50 },
+            { nodeId: "Rig Stratum-2", category: "special", currency: "PKR", cost: 6000, dailyYield: 580, duration: 30, sortOrder: 60 },
+            { nodeId: "Matrix Overdrive-1", category: "offer", currency: "PKR", cost: 30000, dailyYield: 3400, duration: 30, sortOrder: 70 }
+          ];
+          builtInWebsiteNodes.forEach(node => {
+            allNodesRecordsMap[node.nodeId] = { ...node, id: node.nodeId, isActive: true, isDeleted: false, isBuiltIn: true };
+            activeNodesMap[node.nodeId] = allNodesRecordsMap[node.nodeId];
+          });
           snap.forEach(doc => {
             const data = { id: doc.id, ...(doc.data() || {}) };
             if (!data.nodeId) data.nodeId = doc.id;
