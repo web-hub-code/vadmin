@@ -2161,7 +2161,7 @@
         const encodedId = encodeURIComponent(id);
         const created = adminTransactionDate(d.timestamp);
         return '<article class="admin-promo-card">' +
-          '<div class="admin-promo-head"><div><b>' + escapeHtml(id) + '</b><span class="admin-promo-status ' + (isActive ? 'active' : 'disabled') + '">' + (isActive ? 'ACTIVE' : 'DISABLED') + '</span></div><b class="admin-promo-amount">Rs. ' + escapeHtml(Number(d.amount || 0).toLocaleString()) + '</b></div>' +
+          '<div class="admin-promo-head"><div><b>' + escapeHtml(id) + '</b><span class="admin-promo-status ' + (isActive ? 'active' : 'disabled') + '">' + (isActive ? 'ACTIVE' : 'DISABLED') + '</span><span class="admin-promo-status" style="background:rgba(56,189,248,.12);color:#7dd3fc;">' + escapeHtml(String(d.currency || d.walletCurrency || "PKR").toUpperCase()) + '</span></div><b class="admin-promo-amount">' + (String(d.currency || d.walletCurrency || "PKR").toUpperCase() === "USDT" ? "$ " : "Rs. ") + escapeHtml(Number(d.amount || 0).toLocaleString()) + '</b></div>' +
           '<div class="admin-promo-meta">' + escapeHtml(usage) + ' · Created: ' + escapeHtml(created) + '</div>' +
           '<div class="admin-promo-actions">' +
           '<button type="button" onclick="adminEditGiftCode(decodeURIComponent(\'' + encodedId + '\'))"><i class="fa-solid fa-pen"></i> Edit</button>' +
@@ -2176,7 +2176,10 @@
       const item = adminGiftCodesCache.find(x => x.id === codeId);
       if (!item) return triggerToastDisplay("Promo code not found. Refresh the list.");
       const current = item.data || {};
-      const amountRaw = prompt("New bonus amount in PKR:",String(current.amount || ""));
+      // Preserve the code's wallet currency while editing; legacy codes without metadata remain PKR-only.
+      const currency = String(current.currency || current.walletCurrency || "PKR").toUpperCase() === "USDT" ? "USDT" : "PKR";
+      const currencyLabel = currency === "USDT" ? "USDT ($)" : "PKR (Rs.)";
+      const amountRaw = prompt("New bonus amount in " + currencyLabel + ":",String(current.amount || ""));
       if (amountRaw === null) return;
       const amount = Number(amountRaw);
       if (!Number.isFinite(amount) || amount <= 0) return triggerToastDisplay("Enter a valid bonus amount.");
@@ -2187,9 +2190,9 @@
       if (!Number.isInteger(maxRedemptions) || maxRedemptions < 0 || (maxRedemptions > 0 && maxRedemptions < redeemed)) {
         return triggerToastDisplay("Limit must be 0 (unlimited) or at least the number already redeemed.");
       }
-      db.collection("gift_codes").doc(codeId).update({amount,maxRedemptions,updatedAt:firebase.firestore.FieldValue.serverTimestamp()}).then(() => {
-        triggerToastDisplay(codeId + " updated.");
-        logAdminAction("Updated gift code " + codeId + " (Rs." + amount + ", max " + (maxRedemptions || "unlimited") + ")");
+      db.collection("gift_codes").doc(codeId).update({amount,currency,walletCurrency:currency,maxRedemptions,updatedAt:firebase.firestore.FieldValue.serverTimestamp()}).then(() => {
+        triggerToastDisplay(codeId + " (" + currency + ") updated.");
+        logAdminAction("Updated " + currency + " gift code " + codeId + " (" + amount + ", max " + (maxRedemptions || "unlimited") + ")");
         loadAdminGiftCodesManager();
       }).catch(err => { console.error(err); triggerToastDisplay("Unable to update promo code."); });
     };
