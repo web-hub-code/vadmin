@@ -549,6 +549,7 @@
       <button id="adminTabChat" class="auth-tab-btn" onclick="switchAdminSubView('chat')"><i class="fa-solid fa-comments"></i> Community Chat</button>
       <button id="adminTabTickets" class="auth-tab-btn" onclick="switchAdminSubView('tickets')">Tickets</button>
       <button id="adminTabPayments" class="auth-tab-btn" onclick="switchAdminSubView('payments')">Payments</button>
+<button id="adminTabIntl" class="auth-tab-btn" onclick="switchAdminSubView('intl')">International USDT</button>
       <button id="adminTabBroadcast" class="auth-tab-btn" onclick="switchAdminSubView('broadcast')">Broadcast</button>
       <button id="adminTabAuditRisk" class="auth-tab-btn" onclick="switchAdminSubView('auditRisk')" style="color:#f59e0b;">Audit &amp; Wallet</button>
       <button id="adminTabModernOps" class="auth-tab-btn" onclick="switchAdminSubView('modernOps')" style="color:#38bdf8;">Pro Ops</button>
@@ -585,7 +586,7 @@
         <span style="font-size:11px; color:#38bdf8; font-weight:700;">Create Custom Gift Code</span>
         <input type="text" id="adminGiftCode" class="modal-input" placeholder="Code (e.g. VIP500)">
         <div class="grid-2">
-          <input type="number" id="adminGiftAmount" class="modal-input" placeholder="Bonus Amount (PKR)">
+          <input type="number" id="adminGiftAmount" class="modal-input" placeholder="Bonus Amount" step="0.001"><select id="adminGiftCurrency" class="modal-select"><option value="PKR">PKR users</option><option value="USDT">International USDT users</option></select>
           <input type="number" id="adminGiftMaxRedemptions" class="modal-input" placeholder="Max Claims (default 500)" value="500">
         </div>
         <button type="button" class="btn-primary" onclick="createCustomBonusCode()" style="width:100%; margin-top:8px;">Create Gift Code</button>
@@ -630,9 +631,10 @@
             <input type="text" id="editNodeName" class="modal-input" placeholder="Node Name (e.g. Pod Alpha-1)">
           </div>
         </div>
+        <div style="margin-top:6px;"><label>Node currency</label><select id="editNodeCurrency" class="modal-select"><option value="PKR">PKR</option><option value="USDT">USDT</option></select></div>
         <div class="grid-2" style="margin-top:6px;">
           <div>
-            <label style="font-size:10px; color:#94a3b8;">Lease Cost (PKR):</label>
+            <label style="font-size:10px; color:#94a3b8;">Lease Cost (PKR / USDT):</label>
             <input type="number" id="editNodePrice" class="modal-input" placeholder="Lease Cost (PKR)" min="0" step="any">
           </div>
           <div>
@@ -666,7 +668,7 @@
           <span id="adminNodesStatsBadge" style="font-size:10px; color:#94a3b8;">0 active nodes</span>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
-          <input type="search" id="adminNodeSearchInput" class="modal-input" placeholder="Search node by name or category..." oninput="renderAdminNodesManager()" style="flex:1; min-width:180px; margin-top:0;">
+          <input type="search" id="adminNodeSearchInput" class="modal-input" placeholder="Search node by name or category..." oninput="renderAdminNodesManager()" style="flex:1; min-width:180px; margin-top:0;"><select id="adminNodeCurrencyFilter" class="modal-select" onchange="renderAdminNodesManager()" style="width:auto;"><option value="all">All currencies</option><option value="PKR">PKR</option><option value="USDT">USDT</option></select>
           <select id="adminNodeCategoryFilter" class="modal-select" onchange="renderAdminNodesManager()" style="width:auto; min-width:140px; margin-top:0;">
             <option value="all">All Categories</option>
             <option value="normal">Normal Pods</option>
@@ -942,6 +944,19 @@
       <button type="button" class="btn-primary" onclick="updatePaymentMethodDetailsAdmin()" style="width:100%; margin-top:8px;">Update Payment Method</button>
     </div>
 
+<div id="adminIntlSection" style="display:none;"><h2>International USDT Settings</h2><p style="font-size:11px;color:#94a3b8;">Separate from legacy PKR controls. USDT deposits receive no automatic PKR first/repeat deposit bonus.</p>
+<div class="game-ctrl-card"><h5>USDT Limits</h5><div class="grid-2">
+<input id="intlMinBet" class="modal-input" type="number" value="1" placeholder="Minimum bet USDT">
+<input id="intlMaxBet" class="modal-input" type="number" value="500" placeholder="Maximum bet USDT">
+<input id="intlMinDeposit" class="modal-input" type="number" value="10" placeholder="Minimum deposit USDT">
+<input id="intlMinWithdrawal" class="modal-input" type="number" value="5" placeholder="Minimum withdrawal USDT"></div>
+<h5 style="margin-top:12px;">USDT Promotional Rewards</h5><div class="grid-2">
+<input id="intlDailyReward" class="modal-input" type="number" step="0.001" value="0.01" placeholder="Daily check-in">
+<input id="intlFacebookReward" class="modal-input" type="number" step="0.001" value="0.01" placeholder="Facebook task">
+<input id="intlLuckyMax" class="modal-input" type="number" step="0.001" value="0.03" placeholder="Lucky spin max">
+<input id="intlReferralReward" class="modal-input" type="number" step="0.001" value="0" placeholder="Referral (0 disabled)"></div>
+<p style="font-size:10px;color:#fbbf24;">Reward settings are stored centrally; user-site reward handlers must read this config before amounts change live. Referral defaults to zero pending server-side anti-abuse controls.</p>
+<button class="btn-primary btn-green" onclick="saveInternationalAdminSettings()" style="width:100%;margin-top:10px;">Save International Settings</button><button class="btn-primary" onclick="loadInternationalAdminSettings()" style="width:100%;margin-top:7px;">Reload Settings</button></div></div>
     <!-- Broadcast -->
     <div id="adminBroadcastSection" style="display:none;">
       <input type="text" id="broadcastTitleInput" class="modal-input" placeholder="Announcement Title">
@@ -1418,6 +1433,7 @@
         chat: ["adminTabChat", "adminChatSection"],
         tickets: ["adminTabTickets", "adminTicketsSection"],
         payments: ["adminTabPayments", "adminPaymentsSection"],
+        intl: ["adminTabIntl", "adminIntlSection"],
         broadcast: ["adminTabBroadcast", "adminBroadcastSection"],
         auditRisk: ["adminTabAuditRisk", "adminAuditRiskSection"],
         modernOps: ["adminTabModernOps", "adminModernOpsSection"],
@@ -1621,9 +1637,9 @@
       if (!target) return;
       let html = "";
       pendingAdminDeposits.forEach(item => {
-        const d = item.data || {}, amt = Number(d.amount || 0);
+        const d = item.data || {}, amt = Number(d.amount || 0), currency = String(d.currency || d.walletCurrency || (d.gatewayChannel === "USDT" ? "USDT" : "PKR")).toUpperCase(), symbol = currency === "USDT" ? "USDT" : "Rs.";
         html += `<div style="background:rgba(255,255,255,0.04);padding:10px;border-radius:10px;border-left:3px solid #f59e0b;">
-          <b>Deposit: Rs. ${escapeHtml(amt)} (${escapeHtml(d.gatewayChannel || "Gateway")})</b><br>
+          <b>Deposit: ${escapeHtml(symbol)} ${escapeHtml(amt)} (${escapeHtml(d.gatewayChannel || "Gateway")}) · ${escapeHtml(currency)}</b><br>
           <span style="font-size:11px;color:#fde047;">Transaction ID: ${escapeHtml(d.transactionId || "N/A")}</span><br>
           <span style="font-size:11px;color:#94a3b8;">Requested: ${escapeHtml(adminTransactionDate(d.timestamp))}</span>
           ${adminTransactionUserCard(d.userId, d.username)}
@@ -1640,11 +1656,11 @@
       if (!target) return;
       let html = "", pendingSum = 0;
       pendingAdminWithdrawals.forEach(item => {
-        const w = item.data || {}, amt = Number(w.amount || 0);
+        const w = item.data || {}, amt = Number(w.amount || 0), currency = String(w.currency || w.walletCurrency || "PKR").toUpperCase(), symbol = currency === "USDT" ? "USDT" : "Rs.";
         pendingSum += amt;
         const net = w.netPayout !== undefined ? Number(w.netPayout) : amt;
         html += `<div style="background:rgba(255,255,255,0.04);padding:10px;border-radius:10px;border-left:3px solid #ef4444;">
-          <b>Withdraw: Rs. ${escapeHtml(amt)} | Net payout: Rs. ${escapeHtml(net.toFixed(2))}</b><br>
+          <b>Withdraw: ${escapeHtml(symbol)} ${escapeHtml(amt)} | Net payout: ${escapeHtml(symbol)} ${escapeHtml(net.toFixed(2))} · ${escapeHtml(currency)}</b><br>
           <span style="font-size:11px;color:#38bdf8;">Method: ${escapeHtml(w.method || "N/A")} — ${escapeHtml(w.title || "N/A")}</span><br>
           <span style="font-size:11px;color:#fde68a;">Account / Number: ${escapeHtml(w.targetNo || "Not provided")}</span><br>
           <span style="font-size:11px;color:#94a3b8;">Tax: ${escapeHtml(w.taxPercent ?? 0)}% | Requested: ${escapeHtml(adminTransactionDate(w.timestamp))}</span>
@@ -1815,6 +1831,29 @@
       );
     }
 
+    window.loadInternationalAdminSettings = function() {
+      db.collection("system_settings").doc("wallet_currency_config").get().then(doc => {
+        const c=doc.exists?doc.data()||{}:{},u=c.USDT||{};
+        document.getElementById("intlMinBet").value=u.minBet??1; document.getElementById("intlMaxBet").value=u.maxBet??500;
+        document.getElementById("intlMinDeposit").value=u.minDeposit??10; document.getElementById("intlMinWithdrawal").value=u.minWithdrawal??5;
+      }).catch(e=>{console.error(e);triggerToastDisplay("Unable to load USDT limits.");});
+      db.collection("system_settings").doc("international_bonus_config").get().then(doc=>{
+        const d=doc.exists?doc.data()||{}:{};
+        document.getElementById("intlDailyReward").value=d.dailyCheckin??0.01;document.getElementById("intlFacebookReward").value=d.facebookTask??0.01;
+        document.getElementById("intlLuckyMax").value=d.luckySpinMax??0.03;document.getElementById("intlReferralReward").value=d.referralReward??0;
+      }).catch(console.error);
+    };
+    window.saveInternationalAdminSettings = function() {
+      refreshSessionActivity();
+      const v=["intlMinBet","intlMaxBet","intlMinDeposit","intlMinWithdrawal","intlDailyReward","intlFacebookReward","intlLuckyMax","intlReferralReward"].map(id=>Number(document.getElementById(id).value));
+      if(v.some(x=>!Number.isFinite(x)||x<0)||v[0]<=0||v[1]<v[0]||v[2]<=0||v[3]<=0)return triggerToastDisplay("Enter valid USDT limits/rewards.");
+      const [minBet,maxBet,minDeposit,minWithdrawal,dailyCheckin,facebookTask,luckySpinMax,referralReward]=v;
+      Promise.all([
+        db.collection("system_settings").doc("wallet_currency_config").set({USDT:{minBet,maxBet,minDeposit,minWithdrawal},updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true}),
+        db.collection("system_settings").doc("international_bonus_config").set({currency:"USDT",dailyCheckin,facebookTask,luckySpinMax,referralReward,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true})
+      ]).then(()=>{triggerToastDisplay("International settings saved.");logAdminAction("Updated international USDT limits/rewards.");}).catch(e=>{console.error(e);triggerToastDisplay("Unable to save settings.");});
+    };
+
     window.approveDepositReq = function(docId, userId, amount) {
       refreshSessionActivity();
       const numAmt = Number(amount);
@@ -1823,10 +1862,14 @@
       }
       db.collection("users").doc(userId).get().then(doc => {
         const hasDep = doc.exists ? Boolean(doc.data().hasDepositedBefore) : false;
-        const bonus = numAmt * (hasDep ? 0.04 : 0.08);
+        const depositData = (pendingAdminDeposits.find(x => x.id === docId) || {}).data || {};
+        const currency = String(depositData.currency || depositData.walletCurrency || (depositData.gatewayChannel === "USDT" ? "USDT" : (doc.exists ? doc.data().walletCurrency : "PKR") || "PKR")).toUpperCase();
+        if (!["PKR","USDT"].includes(currency)) throw new Error("Unsupported deposit currency");
+        const bonus = currency === "PKR" ? numAmt * (hasDep ? 0.04 : 0.08) : 0;
         const batch = db.batch();
         batch.update(db.collection("deposits").doc(docId), {
           status: "approved",
+          currency,
           approvedAt: firebase.firestore.FieldValue.serverTimestamp(),
           approvedBy: ALLOWED_ADMIN_EMAIL
         });
@@ -1834,7 +1877,7 @@
           withdrawableBalance: firebase.firestore.FieldValue.increment(numAmt),
           bonusBalance: firebase.firestore.FieldValue.increment(bonus),
           balance: firebase.firestore.FieldValue.increment(numAmt + bonus),
-          hasDepositedBefore: true
+          ...(currency === "PKR" ? { hasDepositedBefore: true } : {}),
         }, { merge: true });
         return batch.commit();
       }).then(() => {
@@ -1899,13 +1942,15 @@
       document.getElementById("adminUsersTrack").innerHTML = list.map(({ id, data: u }) => {
         const cash = u.withdrawableBalance ?? u.balance ?? 0;
         const bonus = u.bonusBalance || 0;
+        const currency = String(u.walletCurrency || (u.countryCode && u.countryCode !== "PK" ? "USDT" : "PKR")).toUpperCase();
+        const symbol = currency === "USDT" ? "USDT" : "Rs.";
         const blocked = Boolean(u.isBlocked);
         return `
           <div style="background:rgba(255,255,255,0.03); padding:10px; border-radius:10px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <div>
               <b>${escapeHtml(u.username || id)}</b> <span style="font-size:10px; color:#94a3b8;">(${escapeHtml(u.email || "no-email")})</span><br>
-              <span style="font-size:10px; color:#10b981;">Cash: Rs.${escapeHtml(cash)}</span> |
-              <span style="font-size:10px; color:#f59e0b;">Bonus: Rs.${escapeHtml(bonus)}</span>
+              <span style="font-size:10px; color:#10b981;">Cash: ${escapeHtml(symbol)} ${escapeHtml(cash)}</span> |
+              <span style="font-size:10px; color:#f59e0b;">Bonus: ${escapeHtml(symbol)} ${escapeHtml(bonus)}</span>
             </div>
             <div style="display:flex; gap:5px;">
               <button class="btn-primary btn-gold" onclick="adminAddBalanceToUser('${escapeHtml(id)}')" style="padding:4px 8px;">+Cash</button>
@@ -1919,7 +1964,8 @@
       refreshSessionActivity();
       const uData = userCache[uid] || {};
       const uname = uData.username || uid;
-      const raw = prompt(`Add Withdrawable Cash (PKR) to ${uname}:`);
+      const currency = String(uData.walletCurrency || (uData.countryCode && uData.countryCode !== "PK" ? "USDT" : "PKR")).toUpperCase();
+      const raw = prompt(`Add Withdrawable Cash (${currency}) to ${uname}:`);
       if (raw === null) return;
       const amt = parseFloat(raw);
       if (!isNaN(amt) && amt > 0) {
@@ -1927,8 +1973,8 @@
           withdrawableBalance: firebase.firestore.FieldValue.increment(amt),
           balance: firebase.firestore.FieldValue.increment(amt)
         }, { merge: true }).then(() => {
-          triggerToastDisplay(`Added Rs.${amt} to ${uname}`);
-          logAdminAction(`Added Rs.${amt} cash to ${uname} (${uid})`);
+          triggerToastDisplay(`Added ${currency} ${amt} to ${uname}`);
+          logAdminAction(`Added ${currency} ${amt} cash to ${uname} (${uid})`);
         });
       } else {
         triggerToastDisplay("Enter a valid positive amount.");
@@ -2039,9 +2085,10 @@
       refreshSessionActivity();
       const code = document.getElementById("adminGiftCode").value.trim().toUpperCase();
       const amt = Number(document.getElementById("adminGiftAmount").value);
+      const currency = (document.getElementById("adminGiftCurrency")?.value || "PKR").toUpperCase();
       const maxRaw = document.getElementById("adminGiftMaxRedemptions").value;
       const maxRedemptions = maxRaw.trim() === "" ? 500 : Number(maxRaw);
-      if (!/^[A-Z0-9_-]{3,32}$/.test(code) || !Number.isFinite(amt) || amt <= 0 || !Number.isInteger(maxRedemptions) || maxRedemptions < 0) {
+      if (!/^[A-Z0-9_-]{3,32}$/.test(code) || !Number.isFinite(amt) || amt <= 0 || !Number.isInteger(maxRedemptions) || maxRedemptions < 0 || !["PKR","USDT"].includes(currency)) {
         return triggerToastDisplay("Use a 3–32 character code, valid bonus amount and limit (0 = unlimited).");
       }
       const codeRef = db.collection("gift_codes").doc(code);
@@ -2049,12 +2096,12 @@
         const existing = await tx.get(codeRef);
         if (existing.exists) throw new Error("CODE_EXISTS");
         tx.set(codeRef,{
-          code,amount:amt,maxRedemptions,redeemedBy:{},redeemedCount:0,active:true,isRedeemed:false,
+          code,amount:amt,currency,walletCurrency:currency,maxRedemptions,redeemedBy:{},redeemedCount:0,active:true,isRedeemed:false,
           timestamp:firebase.firestore.FieldValue.serverTimestamp()
         });
       }).then(() => {
         triggerToastDisplay("Gift Code " + code + " created!");
-        logAdminAction("Created gift code " + code + " (Rs." + amt + ", max " + (maxRedemptions || "unlimited") + ")");
+        logAdminAction("Created " + currency + " gift code " + code + " (" + amt + ", max " + (maxRedemptions || "unlimited") + ")");
         document.getElementById("adminGiftCode").value = "";
         document.getElementById("adminGiftAmount").value = "";
         loadAdminGiftCodesManager();
@@ -2089,6 +2136,7 @@
       if (dailyEl) dailyEl.value = "";
       if (durEl) durEl.value = "";
       if (imgEl) imgEl.value = "";
+      const currencyEl = document.getElementById("editNodeCurrency"); if (currencyEl) currencyEl.value = "PKR";
     };
 
     window.startEditNodeConfig = function(encodedNodeId) {
@@ -2101,6 +2149,7 @@
       const actualId = node.nodeId || node.id || targetId;
       document.getElementById("editingOriginalNodeId").value = actualId;
       document.getElementById("editNodeCategory").value = node.category || "normal";
+      document.getElementById("editNodeCurrency").value = String(node.currency || "PKR").toUpperCase();
       document.getElementById("editNodeName").value = actualId;
       document.getElementById("editNodePrice").value = node.cost ?? "";
       document.getElementById("editNodeDaily").value = node.dailyYield ?? "";
@@ -2126,6 +2175,7 @@
 
       const searchQ = (document.getElementById("adminNodeSearchInput")?.value || "").trim().toLowerCase();
       const catFilter = document.getElementById("adminNodeCategoryFilter")?.value || "all";
+      const currencyFilter = document.getElementById("adminNodeCurrencyFilter")?.value || "all";
       const showDeleted = Boolean(document.getElementById("adminShowDeletedNodesToggle")?.checked);
 
       const allItems = Object.values(allNodesRecordsMap);
@@ -2139,6 +2189,7 @@
       const filtered = allItems
         .filter(n => showDeleted ? true : !n.isDeleted)
         .filter(n => catFilter === "all" || (n.category || "normal") === catFilter)
+        .filter(n => currencyFilter === "all" || String(n.currency || "PKR").toUpperCase() === currencyFilter)
         .filter(n => {
           if (!searchQ) return true;
           const idText = String(n.nodeId || n.id || "").toLowerCase();
@@ -2165,6 +2216,8 @@
         const dur = Number(n.duration || 30);
         const costNum = Number(n.cost || 0);
         const dailyNum = Number(n.dailyYield || 0);
+        const nodeCurrency = String(n.currency || "PKR").toUpperCase();
+        const nodeSymbol = nodeCurrency === "USDT" ? "USDT" : "Rs.";
         const statusBadge = isDeleted
           ? `<span class="vp-sticky-badge vp-mode-lose" style="margin-left:6px;">DELETED</span>`
           : `<span class="vp-sticky-badge vp-mode-win" style="margin-left:6px;">ACTIVE</span>`;
@@ -2178,8 +2231,8 @@
                 ${statusBadge}
               </div>
               <div style="font-size:11px; color:#cbd5e1; margin-top:4px;">
-                Cost: <b style="color:#fbbf24;">Rs. ${escapeHtml(costNum.toLocaleString())}</b> ·
-                Daily: <b style="color:#34d399;">+Rs. ${escapeHtml(dailyNum.toLocaleString())}/d</b> ·
+                Cost: <b style="color:#fbbf24;">${escapeHtml(nodeSymbol)} ${escapeHtml(costNum.toLocaleString())}</b> ·
+                Daily: <b style="color:#34d399;">+${escapeHtml(nodeSymbol)} ${escapeHtml(dailyNum.toLocaleString())}/d</b> · <b>${escapeHtml(nodeCurrency)}</b> ·
                 Duration: <b>${escapeHtml(dur)}d</b>
                 ${n.imageUrl ? `· <span style="color:#94a3b8;">Has image</span>` : ""}
               </div>
@@ -2206,6 +2259,10 @@
       const dailyYield = parseFloat(document.getElementById("editNodeDaily").value);
       const duration = parseInt(document.getElementById("editNodeDuration").value, 10) || 30;
       const imageUrl = document.getElementById("editNodeImg").value.trim();
+      const currency = (document.getElementById("editNodeCurrency")?.value || "PKR").toUpperCase();
+      const existingNode = allNodesRecordsMap[nodeId];
+      if (existingNode && String(existingNode.currency || "PKR").toUpperCase() !== currency && prevId !== nodeId) return triggerToastDisplay("Node ID already belongs to the other currency. Use a different ID.");
+      if (prevId && allNodesRecordsMap[prevId] && String(allNodesRecordsMap[prevId].currency || "PKR").toUpperCase() !== currency) return triggerToastDisplay("Node currency cannot be changed while editing. Create a separate node instead.");
 
       if (!nodeId || isNaN(cost) || cost < 0 || isNaN(dailyYield) || dailyYield < 0 || duration < 1) {
         return triggerToastDisplay("Fill valid Node name, cost, daily yield & duration.");
@@ -2214,6 +2271,7 @@
       const payload = {
         nodeId,
         category,
+        currency,
         cost,
         dailyYield,
         duration,
