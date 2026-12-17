@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js">
     // International USDT administration is deliberately isolated from all PKR controls.
-    let vpIntlDepositRows = [], vpIntlWithdrawalRows = [], vpIntlNodeRows = [];
+    let vpIntlDepositRows = [], vpIntlWithdrawalRows = [], vpIntlNodeRows = [], vpIntlNodesUnsub = null;
     const vpIntlEsc = v => escapeHtml(String(v ?? ""));
     const vpIntlMoney = v => Number(v || 0).toLocaleString(undefined,{maximumFractionDigits:6});
     window.vpIntlLoadSettings = function(){
@@ -53,7 +53,8 @@
       try{await db.runTransaction(async tx=>{const r=db.collection("gift_codes").doc(code),old=await tx.get(r);if(old.exists)throw Error("Code already exists");tx.set(r,{code,amount:amt,currency:"USDT",walletCurrency:"USDT",maxRedemptions:limit,redeemedBy:{},redeemedCount:0,active:true,isRedeemed:false,timestamp:firebase.firestore.FieldValue.serverTimestamp()});});triggerToastDisplay("USDT gift code created.");logAdminAction("Created USDT gift code "+code+" ("+amt+")");document.getElementById("vpIntlGiftCode").value="";document.getElementById("vpIntlGiftAmount").value="";}catch(e){triggerToastDisplay(e.message||"Could not create code.");}
     };
     window.vpIntlLoadNodes = function(){
-      db.collection("international_node_configs").onSnapshot(snap=>{vpIntlNodeRows=[];snap.forEach(doc=>vpIntlNodeRows.push({id:doc.id,d:doc.data()||{}}));const el=document.getElementById("vpIntlNodesList");if(el)el.innerHTML=vpIntlNodeRows.map(x=>'<div style="padding:9px;border:1px solid rgba(52,211,153,.2);border-radius:9px;"><b>'+vpIntlEsc(x.d.nodeId||x.id)+'</b> · '+vpIntlEsc(x.d.cost)+' USDT · '+vpIntlEsc(x.d.dailyYield)+' USDT/day · '+vpIntlEsc(x.d.duration)+' days <button class="btn-primary btn-red" onclick="vpIntlDeleteNode(\''+vpIntlEsc(x.id)+'\')">Archive</button></div>').join("")||"<p>No international node plans yet.</p>";},e=>console.error("USDT nodes listener",e));
+      if (typeof vpIntlNodesUnsub === "function") vpIntlNodesUnsub();
+      vpIntlNodesUnsub = db.collection("international_node_configs").onSnapshot(snap=>{vpIntlNodeRows=[];snap.forEach(doc=>vpIntlNodeRows.push({id:doc.id,d:doc.data()||{}}));const el=document.getElementById("vpIntlNodesList");if(el)el.innerHTML=vpIntlNodeRows.map(x=>'<div style="padding:9px;border:1px solid rgba(52,211,153,.2);border-radius:9px;"><b>'+vpIntlEsc(x.d.nodeId||x.id)+'</b> · '+vpIntlEsc(x.d.cost)+' USDT · '+vpIntlEsc(x.d.dailyYield)+' USDT/day · '+vpIntlEsc(x.d.duration)+' days <button class="btn-primary btn-red" onclick="vpIntlDeleteNode(\''+vpIntlEsc(x.id)+'\')">Archive</button></div>').join("")||"<p>No international node plans yet.</p>";},e=>console.error("USDT nodes listener",e));
     };
     window.vpIntlSaveNode = function(){
       refreshSessionActivity();const id=(document.getElementById("vpIntlNodeName")?.value||"").trim(),cost=Number(document.getElementById("vpIntlNodeCost")?.value),yieldAmt=Number(document.getElementById("vpIntlNodeYield")?.value),duration=Number(document.getElementById("vpIntlNodeDuration")?.value),category=document.getElementById("vpIntlNodeCategory")?.value||"normal",imageUrl=(document.getElementById("vpIntlNodeImage")?.value||"").trim();
@@ -1734,6 +1735,7 @@
         </div>`;
       });
       target.innerHTML = html || "<p style='color:#94a3b8;'>No pending deposits.</p>";
+      if (typeof window.vpIntlRenderQueues === "function") window.vpIntlRenderQueues();
     }
     function renderAdminPendingWithdrawals() {
       const pkrPendingWithdrawals = pendingAdminWithdrawals.filter(item => String((item.data||{}).currency||"PKR").toUpperCase() !== "USDT");
@@ -1757,6 +1759,7 @@
         </div>`;
       });
       target.innerHTML = html || "<p style='color:#94a3b8;'>No pending withdrawals.</p>";
+      if (typeof window.vpIntlRenderQueues === "function") window.vpIntlRenderQueues();
       const repPend = document.getElementById("repPendingWithdrawals");
       if (repPend) repPend.innerText = "Rs. " + pendingSum.toLocaleString();
     }
