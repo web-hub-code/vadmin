@@ -1043,6 +1043,13 @@
           </select>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 0 7px;"><b style="font-size:11px;color:#cbd5e1;">LIVE MESSAGE FEED</b><div style="display:flex;gap:5px;"><button type="button" class="btn-primary btn-red" onclick="adminChatUnpinMessage()" style="padding:6px 9px;font-size:10px;">Unpin</button><button type="button" class="btn-primary" onclick="refreshAdminCommunityChat()" style="padding:6px 9px;font-size:10px;"><i class="fa-solid fa-rotate"></i> Refresh</button></div></div>
+        <section id="adminCommunityPollTools" style="margin:14px 0;padding:13px;border:1px solid rgba(56,189,248,.22);border-radius:14px;background:rgba(2,132,199,.06);">
+          <b style="font-size:12px;color:#7dd3fc;"><i class="fa-solid fa-square-poll-vertical"></i> CREATE COMMUNITY POLL</b>
+          <input id="adminPollQuestion" class="modal-input" maxlength="180" placeholder="Poll question (e.g. Which promo code should we launch?)" style="margin-top:9px;">
+          <textarea id="adminPollOptions" class="modal-input" rows="4" maxlength="500" placeholder="One option per line&#10;USDT Promo Code&#10;PKR Promo Code&#10;General Announcement" style="margin-top:8px;min-height:92px;resize:vertical;"></textarea>
+          <div style="display:flex;justify-content:flex-end;margin-top:8px;"><button type="button" class="btn-primary" onclick="adminCreateCommunityPoll()">Publish Poll</button></div>
+          <div id="adminCommunityPollFeed" style="display:grid;gap:8px;margin-top:12px;"><span style="font-size:10px;color:#94a3b8;">Loading polls...</span></div>
+        </section>
         <div id="adminCommunityChatFeed" aria-live="polite" style="display:flex;flex-direction:column;gap:8px;max-height:560px;overflow:auto;padding:2px;">Connecting to community chat...</div>
         <p style="font-size:10px;color:#64748b;margin-top:8px;">Pinning updates the existing user-facing pinned announcement. Deleting removes that message from the shared chat for everyone.</p>
       </div><button type="button" class="btn-primary btn-green" onclick="adminSaveChatSettings()" style="width:100%;margin-top:8px;padding:12px;"><i class="fa-solid fa-floppy-disk"></i> Save Chat Settings</button></section>
@@ -1655,6 +1662,47 @@
         triggerToastDisplay(err.message === "MESSAGE_NOT_FOUND" ? "Message no longer exists." : "Unable to save admin reactions.");
       });
     };
+
+    window.adminCreateCommunityPoll = function() {
+      refreshSessionActivity();
+      if (!auth.currentUser) return triggerToastDisplay("Admin session required.");
+      const question = String(document.getElementById("adminPollQuestion")?.value || "").trim();
+      const options = String(document.getElementById("adminPollOptions")?.value || "").split("\n").map(x => x.trim()).filter(Boolean);
+      if (question.length < 5 || question.length > 180 || options.length < 2 || options.length > 6 || options.some(x => x.length > 70) || new Set(options.map(x => x.toLowerCase())).size !== options.length) {
+        return triggerToastDisplay("Enter a 5–180 character question and 2–6 unique options (max 70 characters each).");
+      }
+      db.collection("community_polls").add({
+        question,options,votes:{},voteCounts:options.reduce((o,_,i)=>{o[String(i)]=0;return o;},{}),
+        active:true,createdBy:auth.currentUser.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()
+      }).then(() => {
+        document.getElementById("adminPollQuestion").value = "";
+        document.getElementById("adminPollOptions").value = "";
+        triggerToastDisplay("Community poll published.");
+        logAdminAction("Published community poll: " + question);
+      }).catch(err => { console.error("Create community poll:",err); triggerToastDisplay("Unable to publish poll. Check Firestore access."); });
+    };
+    window.adminToggleCommunityPoll = function(id, active) {
+      refreshSessionActivity();
+      if (!auth.currentUser) return triggerToastDisplay("Admin session required.");
+      db.collection("community_polls").doc(id).update({active:!active,updatedAt:firebase.firestore.FieldValue.serverTimestamp()})
+        .then(() => { triggerToastDisplay(active ? "Poll closed." : "Poll reopened."); logAdminAction((active ? "Closed" : "Reopened") + " community poll " + id); })
+        .catch(err => { console.error(err); triggerToastDisplay("Unable to update poll."); });
+    };
+    function refreshAdminCommunityPolls() {
+      db.collection("community_polls").orderBy("createdAt","desc").limit(20).onSnapshot(snap => {
+        const target = document.getElementById("adminCommunityPollFeed");
+        if (!target) return;
+        if (snap.empty) { target.innerHTML = '<span style="font-size:10px;color:#94a3b8;">No polls published yet.</span>'; return; }
+        target.innerHTML = snap.docs.map(doc => {
+          const d=doc.data()||{}, votes=d.votes||{}, total=Object.values(d.voteCounts||{}).reduce((n,v)=>n+(Number(v)||0),0);
+          return '<article style="padding:10px;border:1px solid rgba(148,163,184,.18);border-radius:10px;background:rgba(15,23,42,.45);">' +
+            '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><b style="font-size:11px;">'+escapeHtml(d.question||"Poll")+'</b><span style="font-size:9px;color:'+(d.active===false?'#f87171':'#34d399')+';">'+(d.active===false?'CLOSED':'ACTIVE')+'</span></div>' +
+            '<div style="font-size:10px;color:#94a3b8;margin-top:5px;">'+(d.options||[]).map((o,i)=>escapeHtml(o)+': '+(Number((d.voteCounts||{})[String(i)])||0)).join(' · ')+' · '+total+' votes</div>' +
+            '<button type="button" class="btn-primary '+(d.active===false?'':'btn-red')+'" onclick="adminToggleCommunityPoll(\''+escapeHtml(doc.id)+'\','+(d.active!==false)+')" style="margin-top:8px;padding:6px 10px;font-size:10px;">'+(d.active===false?'Reopen':'Close Poll')+'</button></article>';
+        }).join("");
+      },err=>{console.error("Admin polls listener:",err);const t=document.getElementById("adminCommunityPollFeed");if(t)t.textContent="Unable to load polls.";});
+    }
+    refreshAdminCommunityPolls();
 
     window.refreshAdminCommunityChat = function() {
       const feed = document.getElementById("adminCommunityChatFeed");
