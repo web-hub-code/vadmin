@@ -2260,6 +2260,9 @@
       const duration = parseInt(document.getElementById("editNodeDuration").value, 10) || 30;
       const imageUrl = document.getElementById("editNodeImg").value.trim();
       const currency = (document.getElementById("editNodeCurrency")?.value || "PKR").toUpperCase();
+      const existingNode = allNodesRecordsMap[nodeId];
+      if (existingNode && String(existingNode.currency || "PKR").toUpperCase() !== currency && prevId !== nodeId) return triggerToastDisplay("Node ID already belongs to the other currency. Use a different ID.");
+      if (prevId && allNodesRecordsMap[prevId] && String(allNodesRecordsMap[prevId].currency || "PKR").toUpperCase() !== currency) return triggerToastDisplay("Node currency cannot be changed while editing. Create a separate node instead.");
 
       if (!nodeId || isNaN(cost) || cost < 0 || isNaN(dailyYield) || dailyYield < 0 || duration < 1) {
         return triggerToastDisplay("Fill valid Node name, cost, daily yield & duration.");
