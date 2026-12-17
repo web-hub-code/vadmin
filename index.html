@@ -11,7 +11,6 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script>
   <style>
     :root {
       --bg-main: #030b17;
@@ -1066,7 +1065,7 @@
             <button type="button" class="btn-primary" id="adminChatSendButton" onclick="adminSendCommunityMessage()"><i class="fa-solid fa-paper-plane"></i> Send to Chat</button>
             <button type="button" class="btn-primary btn-red" onclick="adminClearCommunityChat()"><i class="fa-solid fa-broom"></i> Clear Entire Chat</button>
           </div>
-          <p style="font-size:9px;color:#94a3b8;margin-top:7px;">Select an image from your phone gallery (max 8 MB). Images upload to Firebase Storage. Clearing chat permanently deletes all messages; polls remain untouched.</p>
+          <p style="font-size:9px;color:#94a3b8;margin-top:7px;">Select an image from your phone gallery (max 8 MB original). Images are compressed and stored as Base64 in the chat message. Clearing chat permanently deletes all messages; polls remain untouched.</p>
         </section>
         <div id="adminCommunityChatFeed" aria-live="polite" style="display:flex;flex-direction:column;gap:8px;max-height:560px;overflow:auto;padding:2px;">Connecting to community chat...</div>
         <p style="font-size:10px;color:#64748b;margin-top:8px;">Pinning updates the existing user-facing pinned announcement. Deleting removes that message from the shared chat for everyone.</p>
@@ -1165,7 +1164,6 @@
     }
     const db = firebase.firestore();
     const auth = firebase.auth();
-    const chatImageStorage = firebase.storage();
 
     const GAME_KEYS = ["aviator", "dragonTiger", "andarBahar", "mines", "moneyComing", "headTails"];
     let perGameStickyModes = {
@@ -1646,7 +1644,7 @@
         return '<article class="admin-chat-message ' + (d.isAdmin ? 'admin-post' : '') + '">' +
           '<div class="admin-chat-message-top"><div><b>' + escapeHtml(d.senderName || "Member") + '</b> ' + (d.isAdmin ? '<span class="admin-chat-role">OFFICIAL ADMIN</span>' : '<span class="admin-chat-member">MEMBER</span>') + '</div><time>' + escapeHtml(stamp) + '</time></div>' +
           (d.text ? '<p class="admin-chat-message-text">' + escapeHtml(d.text) + '</p>' : '') +
-          (d.imageUrl ? '<a href="' + escapeHtml(d.imageUrl) + '" target="_blank" rel="noopener noreferrer"><img src="' + escapeHtml(d.imageUrl) + '" alt="Community image" loading="lazy" style="display:block;max-width:100%;max-height:320px;object-fit:contain;border-radius:12px;margin:10px 0;border:1px solid rgba(148,163,184,.18);"></a>' : '') +
+          (d.imageDataUrl && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(d.imageDataUrl)) ? '<img src="' + escapeHtml(d.imageDataUrl) + '" alt="Community image" loading="lazy" style="display:block;max-width:100%;max-height:320px;object-fit:contain;border-radius:12px;margin:10px 0;">' : (d.imageUrl ? '<a href="' + escapeHtml(d.imageUrl) + '" target="_blank" rel="noopener noreferrer"><img src="' + escapeHtml(d.imageUrl) + '" alt="Community image" loading="lazy" style="display:block;max-width:100%;max-height:320px;object-fit:contain;border-radius:12px;margin:10px 0;"></a>' : '')) +
           '<div class="admin-chat-reactions-row">' + reactionHtml + '</div>' +
           (adminReactionHtml ? '<div class="admin-chat-admin-reactions" aria-label="Admin reactions">' + adminReactionHtml + '</div>' : '') +
           '<div class="admin-chat-react-tools" aria-label="Add separate admin reaction">' + adminReactButtons + '</div>' +
@@ -2659,6 +2657,17 @@
     };
 
     let adminCommunityImagePreviewUrl = "";
+    window.adminCompressCommunityImage = async function(file) {
+      const u=URL.createObjectURL(file);
+      try {
+        const img=await new Promise((resolve,reject)=>{const el=new Image();el.onload=()=>resolve(el);el.onerror=reject;el.src=u;});
+        const scale=Math.min(1,1100/Math.max(img.naturalWidth,img.naturalHeight));
+        const c=document.createElement("canvas");c.width=Math.max(1,Math.round(img.naturalWidth*scale));c.height=Math.max(1,Math.round(img.naturalHeight*scale));
+        c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+        for(let q=.72;q>=.32;q-=.08){const data=c.toDataURL("image/jpeg",q);if(data.length<=620000)return data;}
+        throw new Error("Image too large after compression");
+      } finally {URL.revokeObjectURL(u);}
+    };
     window.adminPreviewCommunityImage = function(input) {
       const file=input?.files?.[0], wrap=document.getElementById("adminChatImagePreviewWrap"), img=document.getElementById("adminChatImagePreview");
       if (!file) { adminRemoveCommunityImage(); return; }
@@ -2684,34 +2693,15 @@
       if (text.length > 2000) return triggerToastDisplay("Message is too long.");
       if (file && (!file.type || !file.type.startsWith("image/") || file.size > 8*1024*1024)) return triggerToastDisplay("Choose a valid image up to 8 MB.");
       const sendButton=document.getElementById("adminChatSendButton");
-      if(sendButton){sendButton.disabled=true;sendButton.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Uploading...';}
-      let uploadedRef=null;
+      if(sendButton){sendButton.disabled=true;sendButton.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Preparing...';}
       try {
-        let imageUrl="";
-        if(file){
-          const safeName=String(file.name||"image").replace(/[^a-zA-Z0-9._-]/g,"_").slice(-90);
-          const path="community_chat_images/"+auth.currentUser.uid+"/"+Date.now()+"_"+safeName;
-          uploadedRef=chatImageStorage.ref().child(path);
-          const snapshot=await uploadedRef.put(file,{contentType:file.type,customMetadata:{uploadedBy:auth.currentUser.uid,source:"admin-community-chat"}});
-          imageUrl=await snapshot.ref.getDownloadURL();
-        }
-        await db.collection("community_chat").add({
-          senderUid:auth.currentUser.uid,senderName:"OFFICIAL ADMIN",isAdmin:true,text,
-          ...(imageUrl ? {imageUrl} : {}),
-          reactions:{"🔥":0,"❤️":0,"🚀":0,"👍":0,"😂":0},reactedUsers:{},
-          timestamp:firebase.firestore.FieldValue.serverTimestamp()
-        });
-        document.getElementById("adminChatComposeText").value="";
-        window.adminRemoveCommunityImage();
+        const imageDataUrl=file?await adminCompressCommunityImage(file):"";
+        await db.collection("community_chat").add({senderUid:auth.currentUser.uid,senderName:"OFFICIAL ADMIN",isAdmin:true,text,...(imageDataUrl?{imageDataUrl}:{}),reactions:{"🔥":0,"❤️":0,"🚀":0,"👍":0,"😂":0},reactedUsers:{},timestamp:firebase.firestore.FieldValue.serverTimestamp()});
+        document.getElementById("adminChatComposeText").value="";window.adminRemoveCommunityImage();
         triggerToastDisplay("Admin post sent to Community Chat.");
-        logAdminAction("Sent official community chat post"+(imageUrl?" with uploaded image":""));
-      } catch(err) {
-        console.error("Admin community image/message upload:",err);
-        if(uploadedRef){try{await uploadedRef.delete();}catch(cleanupError){console.warn("Uploaded image cleanup:",cleanupError);}}
-        triggerToastDisplay(err?.code==="storage/unauthorized"?"Image upload denied. Check Firebase Storage rules.":"Unable to send post. Check Firebase Storage/Firestore permissions.");
-      } finally {
-        if(sendButton){sendButton.disabled=false;sendButton.innerHTML='<i class="fa-solid fa-paper-plane"></i> Send to Chat';}
-      }
+        logAdminAction("Sent official community chat post"+(imageDataUrl?" with compressed Base64 image":""));
+      } catch(err) {console.error("Admin community message:",err);triggerToastDisplay("Unable to send post. Check Firestore permissions and image size.");}
+      finally {if(sendButton){sendButton.disabled=false;sendButton.innerHTML='<i class="fa-solid fa-paper-plane"></i> Send to Chat';}}
     };
 
     window.adminClearCommunityChat = async function() {
