@@ -652,6 +652,11 @@
             <input type="text" id="editNodeImg" class="modal-input" placeholder="Image URL (Optional)">
           </div>
         </div>
+        <div class="grid-2" style="margin-top:6px;">
+          <div><label style="font-size:10px;color:#94a3b8;">Display Order (lower first):</label><input type="number" id="editNodeSortOrder" class="modal-input" value="100" step="1"></div>
+          <div><label style="font-size:10px;color:#94a3b8;">Node Availability:</label><select id="editNodeActive" class="modal-select"><option value="true">Visible / Available</option><option value="false">Hidden / Paused</option></select></div>
+        </div>
+        <div style="margin-top:6px;"><label style="font-size:10px;color:#94a3b8;">Node Description (Optional):</label><textarea id="editNodeDescription" class="modal-input" rows="2" placeholder="Short details shown with this node"></textarea></div>
         <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
           <button type="button" id="saveNodeSubmitBtn" class="btn-primary btn-green" onclick="saveNodeConfigOverride()" style="flex:1; min-width:180px; padding:11px;">
             <i class="fa-solid fa-floppy-disk"></i> Save / Add Live Node
@@ -1748,6 +1753,21 @@
         db.collection("node_configs").onSnapshot(snap => {
           allNodesRecordsMap = {};
           activeNodesMap = {};
+          // Mirror the website's built-in catalog so admins can edit legacy nodes
+          // even before a Firestore override document has ever been created.
+          const builtInWebsiteNodes = [
+            { nodeId: "Pod Alpha-1", category: "normal", currency: "PKR", cost: 200, dailyYield: 16, duration: 30, sortOrder: 10 },
+            { nodeId: "Pod Alpha-2", category: "normal", currency: "PKR", cost: 500, dailyYield: 42, duration: 30, sortOrder: 20 },
+            { nodeId: "Pod Alpha-3", category: "normal", currency: "PKR", cost: 800, dailyYield: 70, duration: 30, sortOrder: 30 },
+            { nodeId: "Pod Alpha-4", category: "normal", currency: "PKR", cost: 1200, dailyYield: 105, duration: 30, sortOrder: 40 },
+            { nodeId: "Rig Stratum-1", category: "special", currency: "PKR", cost: 4000, dailyYield: 380, duration: 30, sortOrder: 50 },
+            { nodeId: "Rig Stratum-2", category: "special", currency: "PKR", cost: 6000, dailyYield: 580, duration: 30, sortOrder: 60 },
+            { nodeId: "Matrix Overdrive-1", category: "offer", currency: "PKR", cost: 30000, dailyYield: 3400, duration: 30, sortOrder: 70 }
+          ];
+          builtInWebsiteNodes.forEach(node => {
+            allNodesRecordsMap[node.nodeId] = { ...node, id: node.nodeId, isActive: true, isDeleted: false, isBuiltIn: true };
+            activeNodesMap[node.nodeId] = allNodesRecordsMap[node.nodeId];
+          });
           snap.forEach(doc => {
             const data = { id: doc.id, ...(doc.data() || {}) };
             if (!data.nodeId) data.nodeId = doc.id;
@@ -2131,6 +2151,12 @@
       const dailyEl = document.getElementById("editNodeDaily");
       const durEl = document.getElementById("editNodeDuration");
       const imgEl = document.getElementById("editNodeImg");
+      const sortEl = document.getElementById("editNodeSortOrder");
+      const activeEl = document.getElementById("editNodeActive");
+      const descEl = document.getElementById("editNodeDescription");
+      if (sortEl) sortEl.value = "100";
+      if (activeEl) activeEl.value = "true";
+      if (descEl) descEl.value = "";
       if (nameEl) nameEl.value = "";
       if (priceEl) priceEl.value = "";
       if (dailyEl) dailyEl.value = "";
@@ -2155,6 +2181,9 @@
       document.getElementById("editNodeDaily").value = node.dailyYield ?? "";
       document.getElementById("editNodeDuration").value = node.duration ?? 30;
       document.getElementById("editNodeImg").value = node.imageUrl || "";
+      document.getElementById("editNodeSortOrder").value = Number.isFinite(Number(node.sortOrder)) ? node.sortOrder : 100;
+      document.getElementById("editNodeActive").value = node.isActive === false ? "false" : "true";
+      document.getElementById("editNodeDescription").value = node.description || "";
 
       const labelEl = document.getElementById("nodeEditorModeLabel");
       const cancelBtn = document.getElementById("cancelNodeEditBtn");
@@ -2194,13 +2223,15 @@
           if (!searchQ) return true;
           const idText = String(n.nodeId || n.id || "").toLowerCase();
           const catText = String(n.category || "normal").toLowerCase();
-          return idText.includes(searchQ) || catText.includes(searchQ);
+          const descriptionText = String(n.description || "").toLowerCase();
+          return idText.includes(searchQ) || catText.includes(searchQ) || descriptionText.includes(searchQ);
         })
         .sort((a, b) => {
           if (Boolean(a.isDeleted) !== Boolean(b.isDeleted)) {
             return a.isDeleted ? 1 : -1;
           }
-          return String(a.nodeId || a.id || "").localeCompare(String(b.nodeId || b.id || ""));
+          const orderDiff = Number(a.sortOrder ?? 100) - Number(b.sortOrder ?? 100);
+          return orderDiff || String(a.nodeId || a.id || "").localeCompare(String(b.nodeId || b.id || ""));
         });
 
       if (!filtered.length) {
@@ -2213,6 +2244,7 @@
         const encodedId = encodeURIComponent(nid);
         const cat = n.category || "normal";
         const isDeleted = Boolean(n.isDeleted);
+        const isActive = n.isActive !== false;
         const dur = Number(n.duration || 30);
         const costNum = Number(n.cost || 0);
         const dailyNum = Number(n.dailyYield || 0);
@@ -2220,7 +2252,7 @@
         const nodeSymbol = nodeCurrency === "USDT" ? "USDT" : "Rs.";
         const statusBadge = isDeleted
           ? `<span class="vp-sticky-badge vp-mode-lose" style="margin-left:6px;">DELETED</span>`
-          : `<span class="vp-sticky-badge vp-mode-win" style="margin-left:6px;">ACTIVE</span>`;
+          : (isActive ? `<span class="vp-sticky-badge vp-mode-win" style="margin-left:6px;">LIVE</span>` : `<span class="vp-sticky-badge vp-mode-lose" style="margin-left:6px;">PAUSED</span>`);
 
         return `
           <div style="background:rgba(255,255,255,0.04); padding:10px 12px; border-radius:12px; border:1px solid ${isDeleted ? 'rgba(239,68,68,0.28)' : 'rgba(56,189,248,0.16)'}; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; opacity:${isDeleted ? '0.78' : '1'};">
@@ -2233,8 +2265,9 @@
               <div style="font-size:11px; color:#cbd5e1; margin-top:4px;">
                 Cost: <b style="color:#fbbf24;">${escapeHtml(nodeSymbol)} ${escapeHtml(costNum.toLocaleString())}</b> ·
                 Daily: <b style="color:#34d399;">+${escapeHtml(nodeSymbol)} ${escapeHtml(dailyNum.toLocaleString())}/d</b> · <b>${escapeHtml(nodeCurrency)}</b> ·
-                Duration: <b>${escapeHtml(dur)}d</b>
+                Duration: <b>${escapeHtml(dur)}d</b> · Order: <b>${escapeHtml(Number(n.sortOrder ?? 100))}</b>
                 ${n.imageUrl ? `· <span style="color:#94a3b8;">Has image</span>` : ""}
+                ${n.description ? `<div style="margin-top:4px;color:#94a3b8;">${escapeHtml(n.description)}</div>` : ""}
               </div>
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -2260,6 +2293,9 @@
       const duration = parseInt(document.getElementById("editNodeDuration").value, 10) || 30;
       const imageUrl = document.getElementById("editNodeImg").value.trim();
       const currency = (document.getElementById("editNodeCurrency")?.value || "PKR").toUpperCase();
+      const sortOrder = parseInt(document.getElementById("editNodeSortOrder")?.value, 10);
+      const isActive = document.getElementById("editNodeActive")?.value !== "false";
+      const description = (document.getElementById("editNodeDescription")?.value || "").trim();
       const existingNode = allNodesRecordsMap[nodeId];
       if (existingNode && String(existingNode.currency || "PKR").toUpperCase() !== currency && prevId !== nodeId) return triggerToastDisplay("Node ID already belongs to the other currency. Use a different ID.");
       if (prevId && allNodesRecordsMap[prevId] && String(allNodesRecordsMap[prevId].currency || "PKR").toUpperCase() !== currency) return triggerToastDisplay("Node currency cannot be changed while editing. Create a separate node instead.");
@@ -2275,6 +2311,9 @@
         cost,
         dailyYield,
         duration,
+        sortOrder: Number.isFinite(sortOrder) ? sortOrder : 100,
+        isActive,
+        description,
         isDeleted: false,
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       };
@@ -2297,7 +2336,7 @@
 
       writePromise.then(() => {
         triggerToastDisplay(prevId ? `Updated ${nodeId}!` : `Saved ${nodeId}!`);
-        logAdminAction(`${prevId ? "Updated" : "Saved"} node ${nodeId} (${category}, Rs.${cost}, +Rs.${dailyYield}/d, ${duration}d)`);
+        logAdminAction(`${prevId ? "Updated" : "Saved"} node ${nodeId} (${currency} ${cost}, +${currency} ${dailyYield}/d, ${duration}d, ${isActive ? "visible" : "paused"})`);
         resetNodeEditorForm();
       }).catch(err => {
         console.error("Save node error:", err);
