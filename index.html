@@ -1050,6 +1050,16 @@
           <div style="display:flex;justify-content:flex-end;margin-top:8px;"><button type="button" class="btn-primary" onclick="adminCreateCommunityPoll()">Publish Poll</button></div>
           <div id="adminCommunityPollFeed" style="display:grid;gap:8px;margin-top:12px;"><span style="font-size:10px;color:#94a3b8;">Loading polls...</span></div>
         </section>
+        <section id="adminChatComposer" style="margin:14px 0;padding:13px;border:1px solid rgba(16,185,129,.22);border-radius:14px;background:rgba(16,185,129,.045);">
+          <b style="font-size:12px;color:#6ee7b7;"><i class="fa-solid fa-paper-plane"></i> ADMIN CHAT COMPOSER</b>
+          <textarea id="adminChatComposeText" class="modal-input" rows="3" maxlength="2000" placeholder="Write a message for all community members..." style="margin-top:9px;min-height:76px;resize:vertical;"></textarea>
+          <input id="adminChatComposeImage" class="modal-input" type="url" placeholder="Optional image URL (https://...)" style="margin-top:8px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:9px;">
+            <button type="button" class="btn-primary" onclick="adminSendCommunityMessage()"><i class="fa-solid fa-paper-plane"></i> Send to Chat</button>
+            <button type="button" class="btn-primary btn-red" onclick="adminClearCommunityChat()"><i class="fa-solid fa-broom"></i> Clear Entire Chat</button>
+          </div>
+          <p style="font-size:9px;color:#94a3b8;margin-top:7px;">Image posts currently use a public HTTPS image link. Clearing chat permanently deletes all messages from the shared community feed; polls remain untouched.</p>
+        </section>
         <div id="adminCommunityChatFeed" aria-live="polite" style="display:flex;flex-direction:column;gap:8px;max-height:560px;overflow:auto;padding:2px;">Connecting to community chat...</div>
         <p style="font-size:10px;color:#64748b;margin-top:8px;">Pinning updates the existing user-facing pinned announcement. Deleting removes that message from the shared chat for everyone.</p>
       </div><button type="button" class="btn-primary btn-green" onclick="adminSaveChatSettings()" style="width:100%;margin-top:8px;padding:12px;"><i class="fa-solid fa-floppy-disk"></i> Save Chat Settings</button></section>
@@ -1626,7 +1636,9 @@
         const adminReactButtons = emojis.map((emoji,index) => '<div class="admin-chat-react-tool"><span>' + emoji + '</span><input type="number" min="1" step="1" value="1" inputmode="numeric" data-admin-react-amount="' + index + '" aria-label="Amount of ' + emoji + ' reactions to add"><button type="button" data-admin-react-save="' + index + '" data-message-id="' + safeId + '">Add</button></div>').join("");
         return '<article class="admin-chat-message ' + (d.isAdmin ? 'admin-post' : '') + '">' +
           '<div class="admin-chat-message-top"><div><b>' + escapeHtml(d.senderName || "Member") + '</b> ' + (d.isAdmin ? '<span class="admin-chat-role">OFFICIAL ADMIN</span>' : '<span class="admin-chat-member">MEMBER</span>') + '</div><time>' + escapeHtml(stamp) + '</time></div>' +
-          '<p class="admin-chat-message-text">' + escapeHtml(d.text || "") + '</p><div class="admin-chat-reactions-row">' + reactionHtml + '</div>' +
+          (d.text ? '<p class="admin-chat-message-text">' + escapeHtml(d.text) + '</p>' : '') +
+          (d.imageUrl ? '<a href="' + escapeHtml(d.imageUrl) + '" target="_blank" rel="noopener noreferrer"><img src="' + escapeHtml(d.imageUrl) + '" alt="Community image" loading="lazy" style="display:block;max-width:100%;max-height:320px;object-fit:contain;border-radius:12px;margin:10px 0;border:1px solid rgba(148,163,184,.18);"></a>' : '') +
+          '<div class="admin-chat-reactions-row">' + reactionHtml + '</div>' +
           (adminReactionHtml ? '<div class="admin-chat-admin-reactions" aria-label="Admin reactions">' + adminReactionHtml + '</div>' : '') +
           '<div class="admin-chat-react-tools" aria-label="Add separate admin reaction">' + adminReactButtons + '</div>' +
           '<div class="admin-chat-actions"><button type="button" onclick="adminChatQuoteMessage(\'' + safeId + '\')"><i class="fa-solid fa-reply"></i> Reply</button>' +
@@ -2611,6 +2623,56 @@
         triggerToastDisplay("Community chat settings saved!");
         logAdminAction("Saved community chat settings");
       }).catch(err => { console.error(err); triggerToastDisplay("Unable to save chat settings."); });
+    };
+
+    window.adminSendCommunityMessage = function() {
+      refreshSessionActivity();
+      if (!auth.currentUser) return triggerToastDisplay("Admin session required.");
+      const text = String(document.getElementById("adminChatComposeText")?.value || "").trim();
+      const imageUrl = String(document.getElementById("adminChatComposeImage")?.value || "").trim();
+      if (!text && !imageUrl) return triggerToastDisplay("Write a message or add an image URL.");
+      if (text.length > 2000) return triggerToastDisplay("Message is too long.");
+      if (imageUrl) {
+        try { const parsed = new URL(imageUrl); if (parsed.protocol !== "https:") throw new Error("https"); }
+        catch (_) { return triggerToastDisplay("Please enter a valid HTTPS image URL."); }
+      }
+      db.collection("community_chat").add({
+        senderUid:auth.currentUser.uid,senderName:"OFFICIAL ADMIN",isAdmin:true,text,
+        ...(imageUrl ? {imageUrl} : {}),
+        reactions:{"🔥":0,"❤️":0,"🚀":0,"👍":0,"😂":0},reactedUsers:{},
+        timestamp:firebase.firestore.FieldValue.serverTimestamp()
+      }).then(() => {
+        document.getElementById("adminChatComposeText").value="";
+        document.getElementById("adminChatComposeImage").value="";
+        triggerToastDisplay("Admin post sent to Community Chat.");
+        logAdminAction("Sent official community chat post" + (imageUrl ? " with image" : ""));
+      }).catch(err=>{console.error(err);triggerToastDisplay("Unable to send chat post.");});
+    };
+
+    window.adminClearCommunityChat = async function() {
+      refreshSessionActivity();
+      if (!auth.currentUser) return triggerToastDisplay("Admin session required.");
+      if (!confirm("Permanently delete ALL community chat messages for everyone? Polls will remain. This cannot be undone.")) return;
+      try {
+        const ref=db.collection("community_chat");
+        let removed=0, snap;
+        do {
+          snap=await ref.limit(400).get();
+          if (snap.empty) break;
+          const batch=db.batch();
+          snap.docs.forEach(doc=>batch.delete(doc.ref));
+          await batch.commit();
+          removed+=snap.size;
+        } while (snap.size===400);
+        await db.collection("system_settings").doc("chat_config").set({
+          pinnedMessage:"",pinnedMessageId:firebase.firestore.FieldValue.delete(),
+          pinnedAt:firebase.firestore.FieldValue.delete(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+        },{merge:true});
+        adminCommunityChatPinnedText="";adminCommunityChatPinnedId="";
+        const pinInput=document.getElementById("adminPinnedChatInput");if(pinInput)pinInput.value="";
+        triggerToastDisplay("Community chat cleared ("+removed+" messages).");
+        logAdminAction("Cleared all community chat messages ("+removed+")");
+      } catch(err) { console.error(err);triggerToastDisplay("Chat clear failed. Check Firestore permissions."); }
     };
 
     window.sendOfficialAdminChat = function() {
