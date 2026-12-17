@@ -27,9 +27,11 @@
       const vals=ids.map(id=>Number(document.getElementById(id)?.value));
       if(vals.some(v=>!Number.isFinite(v)||v<0)||vals[0]<=0||vals[1]<vals[0]||vals[2]<=0||vals[3]<=0||vals[4]>100||vals[8]>100||vals[9]>100)return triggerToastDisplay("Please enter valid USDT limits and percentages.");
       const payload={currency:"USDT",minBet:vals[0],maxBet:vals[1],minDeposit:vals[2],minWithdraw:vals[3],depositBonusPercent:vals[4],dailyCheckinReward:vals[5],luckySpinMaxReward:vals[6],facebookTaskReward:vals[7],referralCommissionPercent:vals[8],weekdayTaxPercent:vals[9],updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:ALLOWED_ADMIN_EMAIL};
-      db.collection("system_settings").doc("international_wallet_config").set(payload,{merge:true}).then(()=>{triggerToastDisplay("International USDT settings saved.");const el=document.getElementById("vpIntlSettingsStatus");if(el)el.textContent="Saved successfully.";logAdminAction("Updated international USDT wallet and reward settings.");}).catch(e=>{console.error(e);triggerToastDisplay("Could not save USDT settings.");});
+      Promise.all([db.collection("system_settings").doc("international_wallet_config").set(payload,{merge:true}),db.collection("system_settings").doc("wallet_currency_config").set({USDT:{minBet:vals[0],maxBet:vals[1],minDeposit:vals[2]}},{merge:true})]).then(()=>{triggerToastDisplay("International USDT settings saved.");const el=document.getElementById("vpIntlSettingsStatus");if(el)el.textContent="Saved successfully.";logAdminAction("Updated international USDT wallet and reward settings.");}).catch(e=>{console.error(e);triggerToastDisplay("Could not save USDT settings.");});
     };
     window.vpIntlRenderQueues = function(){
+      vpIntlDepositRows = pendingAdminDeposits.filter(item => String((item.data||{}).currency||"").toUpperCase()==="USDT").map(item=>({id:item.id,d:item.data||{}}));
+      vpIntlWithdrawalRows = pendingAdminWithdrawals.filter(item => String((item.data||{}).currency||"").toUpperCase()==="USDT").map(item=>({id:item.id,w:item.data||{}}));
       const dep=document.getElementById("vpIntlDeposits"), wd=document.getElementById("vpIntlWithdrawals");
       if(dep)dep.innerHTML=vpIntlDepositRows.map(({id,d})=>'<div style="padding:10px;border:1px solid rgba(52,211,153,.22);border-radius:10px;">'+
         '<b>'+vpIntlMoney(d.amount)+' USDT</b> · '+vpIntlEsc(d.username||d.userId)+'<br><small>Tx: '+vpIntlEsc(d.transactionId||"N/A")+' · '+vpIntlEsc(adminTransactionDate(d.timestamp))+'</small>'+
@@ -1714,11 +1716,11 @@
     };
 
     function renderAdminPendingDeposits() {
-      pendingAdminDeposits = pendingAdminDeposits.filter(item => String((item.data||{}).currency||"PKR").toUpperCase() !== "USDT");
+      const pkrPendingDeposits = pendingAdminDeposits.filter(item => String((item.data||{}).currency||"PKR").toUpperCase() !== "USDT");
       const target = document.getElementById("adminPendingDepositsTrack");
       if (!target) return;
       let html = "";
-      pendingAdminDeposits.forEach(item => {
+      pkrPendingDeposits.forEach(item => {
         const d = item.data || {}, amt = Number(d.amount || 0);
         html += `<div style="background:rgba(255,255,255,0.04);padding:10px;border-radius:10px;border-left:3px solid #f59e0b;">
           <b>Deposit: Rs. ${escapeHtml(amt)} (${escapeHtml(d.gatewayChannel || "Gateway")})</b><br>
@@ -1734,11 +1736,11 @@
       target.innerHTML = html || "<p style='color:#94a3b8;'>No pending deposits.</p>";
     }
     function renderAdminPendingWithdrawals() {
-      pendingAdminWithdrawals = pendingAdminWithdrawals.filter(item => String((item.data||{}).currency||"PKR").toUpperCase() !== "USDT");
+      const pkrPendingWithdrawals = pendingAdminWithdrawals.filter(item => String((item.data||{}).currency||"PKR").toUpperCase() !== "USDT");
       const target = document.getElementById("adminPendingWithdrawalsTrack");
       if (!target) return;
       let html = "", pendingSum = 0;
-      pendingAdminWithdrawals.forEach(item => {
+      pkrPendingWithdrawals.forEach(item => {
         const w = item.data || {}, amt = Number(w.amount || 0);
         pendingSum += amt;
         const net = w.netPayout !== undefined ? Number(w.netPayout) : amt;
