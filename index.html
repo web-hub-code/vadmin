@@ -8,7 +8,59 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js">
+    // International USDT administration is deliberately isolated from all PKR controls.
+    let vpIntlDepositRows = [], vpIntlWithdrawalRows = [], vpIntlNodeRows = [];
+    const vpIntlEsc = v => escapeHtml(String(v ?? ""));
+    const vpIntlMoney = v => Number(v || 0).toLocaleString(undefined,{maximumFractionDigits:6});
+    window.vpIntlLoadSettings = function(){
+      db.collection("system_settings").doc("international_wallet_config").get().then(doc=>{
+        const d=doc.exists?(doc.data()||{}):{};
+        const values={vpIntlMinBet:d.minBet??1,vpIntlMaxBet:d.maxBet??500,vpIntlMinDeposit:d.minDeposit??10,vpIntlMinWithdraw:d.minWithdraw??5,vpIntlDepositBonusPct:d.depositBonusPercent??0,vpIntlDailyReward:d.dailyCheckinReward??0.01,vpIntlLuckyMax:d.luckySpinMaxReward??0.03,vpIntlFacebookReward:d.facebookTaskReward??0.01,vpIntlReferralPct:d.referralCommissionPercent??0,vpIntlTaxPct:d.weekdayTaxPercent??10};
+        Object.entries(values).forEach(([id,v])=>{const el=document.getElementById(id);if(el)el.value=v;});
+        const status=document.getElementById("vpIntlSettingsStatus");if(status)status.textContent="Settings loaded. Defaults apply until saved.";
+      }).catch(e=>console.error("USDT settings load",e));
+    };
+    window.vpIntlSaveSettings = function(){
+      refreshSessionActivity();
+      const ids=["vpIntlMinBet","vpIntlMaxBet","vpIntlMinDeposit","vpIntlMinWithdraw","vpIntlDepositBonusPct","vpIntlDailyReward","vpIntlLuckyMax","vpIntlFacebookReward","vpIntlReferralPct","vpIntlTaxPct"];
+      const vals=ids.map(id=>Number(document.getElementById(id)?.value));
+      if(vals.some(v=>!Number.isFinite(v)||v<0)||vals[0]<=0||vals[1]<vals[0]||vals[2]<=0||vals[3]<=0||vals[4]>100||vals[8]>100||vals[9]>100)return triggerToastDisplay("Please enter valid USDT limits and percentages.");
+      const payload={currency:"USDT",minBet:vals[0],maxBet:vals[1],minDeposit:vals[2],minWithdraw:vals[3],depositBonusPercent:vals[4],dailyCheckinReward:vals[5],luckySpinMaxReward:vals[6],facebookTaskReward:vals[7],referralCommissionPercent:vals[8],weekdayTaxPercent:vals[9],updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:ALLOWED_ADMIN_EMAIL};
+      db.collection("system_settings").doc("international_wallet_config").set(payload,{merge:true}).then(()=>{triggerToastDisplay("International USDT settings saved.");const el=document.getElementById("vpIntlSettingsStatus");if(el)el.textContent="Saved successfully.";logAdminAction("Updated international USDT wallet and reward settings.");}).catch(e=>{console.error(e);triggerToastDisplay("Could not save USDT settings.");});
+    };
+    window.vpIntlRenderQueues = function(){
+      const dep=document.getElementById("vpIntlDeposits"), wd=document.getElementById("vpIntlWithdrawals");
+      if(dep)dep.innerHTML=vpIntlDepositRows.map(({id,d})=>'<div style="padding:10px;border:1px solid rgba(52,211,153,.22);border-radius:10px;">'+
+        '<b>'+vpIntlMoney(d.amount)+' USDT</b> · '+vpIntlEsc(d.username||d.userId)+'<br><small>Tx: '+vpIntlEsc(d.transactionId||"N/A")+' · '+vpIntlEsc(adminTransactionDate(d.timestamp))+'</small>'+
+        '<div style="display:flex;gap:7px;margin-top:8px;"><button class="btn-primary btn-green" onclick="vpIntlApproveDeposit(\''+vpIntlEsc(id)+'\')">Approve</button><button class="btn-primary btn-red" onclick="vpIntlRejectDeposit(\''+vpIntlEsc(id)+'\')">Reject</button></div></div>').join("")||"<p>No pending USDT deposits.</p>";
+      if(wd)wd.innerHTML=vpIntlWithdrawalRows.map(({id,w})=>'<div style="padding:10px;border:1px solid rgba(251,191,36,.22);border-radius:10px;">'+
+        '<b>'+vpIntlMoney(w.amount)+' USDT · net '+vpIntlMoney(w.netPayout??w.amount)+' USDT</b><br><small>'+vpIntlEsc(w.username||w.userId)+' · '+vpIntlEsc(w.method||"Payout")+" · "+vpIntlEsc(w.targetNo||"No payout details")+'</small><br><small>Tax '+vpIntlEsc(w.taxPercent??0)+'% · '+vpIntlEsc(adminTransactionDate(w.timestamp))+'</small>'+
+        '<div style="display:flex;gap:7px;margin-top:8px;"><button class="btn-primary btn-green" onclick="vpIntlApproveWithdrawal(\''+vpIntlEsc(id)+'\')">Mark Paid</button><button class="btn-primary btn-red" onclick="vpIntlRejectWithdrawal(\''+vpIntlEsc(id)+'\')">Reject &amp; Refund</button></div></div>').join("")||"<p>No pending USDT withdrawals.</p>";
+    };
+    window.vpIntlApproveDeposit = async function(id){
+      refreshSessionActivity();const ref=db.collection("deposits").doc(id);
+      try{await db.runTransaction(async tx=>{const snap=await tx.get(ref);if(!snap.exists)throw Error("Request missing");const d=snap.data()||{};if(d.status!=="pending"||String(d.currency||"").toUpperCase()!=="USDT")throw Error("Not a pending USDT request");const amt=Number(d.amount);if(!d.userId||!Number.isFinite(amt)||amt<=0)throw Error("Invalid request");const cfg=await tx.get(db.collection("system_settings").doc("international_wallet_config"));const pct=cfg.exists?Number((cfg.data()||{}).depositBonusPercent||0):0;if(!Number.isFinite(pct)||pct<0||pct>100)throw Error("Invalid bonus configuration");const bonus=amt*pct/100;tx.update(ref,{status:"approved",currency:"USDT",approvedAt:firebase.firestore.FieldValue.serverTimestamp(),approvedBy:ALLOWED_ADMIN_EMAIL,bonusAmount:bonus});tx.set(db.collection("users").doc(d.userId),{withdrawableBalance:firebase.firestore.FieldValue.increment(amt),bonusBalance:firebase.firestore.FieldValue.increment(bonus),balance:firebase.firestore.FieldValue.increment(amt+bonus),hasDepositedBefore:true},{merge:true});});triggerToastDisplay("USDT deposit approved.");logAdminAction("Approved USDT deposit "+id);}catch(e){console.error(e);triggerToastDisplay("USDT deposit not approved: "+e.message);}
+    };
+    window.vpIntlRejectDeposit = async function(id){refreshSessionActivity();try{const r=db.collection("deposits").doc(id);await db.runTransaction(async tx=>{const s=await tx.get(r);if(!s.exists||s.data().status!=="pending"||String(s.data().currency||"").toUpperCase()!=="USDT")throw Error("Not a pending USDT request");tx.update(r,{status:"rejected",rejectedAt:firebase.firestore.FieldValue.serverTimestamp(),rejectedBy:ALLOWED_ADMIN_EMAIL});});triggerToastDisplay("USDT deposit rejected.");}catch(e){triggerToastDisplay(e.message||"Could not reject request.");}};
+    window.vpIntlApproveWithdrawal = async function(id){refreshSessionActivity();try{const r=db.collection("withdrawals").doc(id);await db.runTransaction(async tx=>{const s=await tx.get(r);if(!s.exists||s.data().status!=="pending"||String(s.data().currency||"").toUpperCase()!=="USDT")throw Error("Not a pending USDT request");tx.update(r,{status:"approved",paidAt:firebase.firestore.FieldValue.serverTimestamp(),paidBy:ALLOWED_ADMIN_EMAIL});});triggerToastDisplay("USDT withdrawal marked paid.");logAdminAction("Marked USDT withdrawal paid "+id);}catch(e){triggerToastDisplay(e.message||"Could not approve payout.");}};
+    window.vpIntlRejectWithdrawal = async function(id){refreshSessionActivity();try{const r=db.collection("withdrawals").doc(id);await db.runTransaction(async tx=>{const s=await tx.get(r);if(!s.exists||s.data().status!=="pending"||String(s.data().currency||"").toUpperCase()!=="USDT")throw Error("Not a pending USDT request");const w=s.data(),amt=Number(w.amount);if(!w.userId||!Number.isFinite(amt)||amt<=0)throw Error("Invalid withdrawal");tx.update(r,{status:"rejected",rejectedAt:firebase.firestore.FieldValue.serverTimestamp(),rejectedBy:ALLOWED_ADMIN_EMAIL});tx.set(db.collection("users").doc(w.userId),{withdrawableBalance:firebase.firestore.FieldValue.increment(amt),balance:firebase.firestore.FieldValue.increment(amt)},{merge:true});});triggerToastDisplay("USDT withdrawal rejected and refunded.");}catch(e){triggerToastDisplay(e.message||"Could not reject payout.");}};
+    window.vpIntlCreateGiftCode = async function(){
+      refreshSessionActivity();const code=(document.getElementById("vpIntlGiftCode")?.value||"").trim().toUpperCase(),amt=Number(document.getElementById("vpIntlGiftAmount")?.value),limit=Number(document.getElementById("vpIntlGiftLimit")?.value||500);
+      if(!/^[A-Z0-9_-]{3,32}$/.test(code)||!Number.isFinite(amt)||amt<=0||!Number.isInteger(limit)||limit<0)return triggerToastDisplay("Enter a valid code, reward and claim limit.");
+      try{await db.runTransaction(async tx=>{const r=db.collection("gift_codes").doc(code),old=await tx.get(r);if(old.exists)throw Error("Code already exists");tx.set(r,{code,amount:amt,currency:"USDT",walletCurrency:"USDT",maxRedemptions:limit,redeemedBy:{},redeemedCount:0,active:true,isRedeemed:false,timestamp:firebase.firestore.FieldValue.serverTimestamp()});});triggerToastDisplay("USDT gift code created.");logAdminAction("Created USDT gift code "+code+" ("+amt+")");document.getElementById("vpIntlGiftCode").value="";document.getElementById("vpIntlGiftAmount").value="";}catch(e){triggerToastDisplay(e.message||"Could not create code.");}
+    };
+    window.vpIntlLoadNodes = function(){
+      db.collection("international_node_configs").onSnapshot(snap=>{vpIntlNodeRows=[];snap.forEach(doc=>vpIntlNodeRows.push({id:doc.id,d:doc.data()||{}}));const el=document.getElementById("vpIntlNodesList");if(el)el.innerHTML=vpIntlNodeRows.map(x=>'<div style="padding:9px;border:1px solid rgba(52,211,153,.2);border-radius:9px;"><b>'+vpIntlEsc(x.d.nodeId||x.id)+'</b> · '+vpIntlEsc(x.d.cost)+' USDT · '+vpIntlEsc(x.d.dailyYield)+' USDT/day · '+vpIntlEsc(x.d.duration)+' days <button class="btn-primary btn-red" onclick="vpIntlDeleteNode(\''+vpIntlEsc(x.id)+'\')">Archive</button></div>').join("")||"<p>No international node plans yet.</p>";},e=>console.error("USDT nodes listener",e));
+    };
+    window.vpIntlSaveNode = function(){
+      refreshSessionActivity();const id=(document.getElementById("vpIntlNodeName")?.value||"").trim(),cost=Number(document.getElementById("vpIntlNodeCost")?.value),yieldAmt=Number(document.getElementById("vpIntlNodeYield")?.value),duration=Number(document.getElementById("vpIntlNodeDuration")?.value),category=document.getElementById("vpIntlNodeCategory")?.value||"normal",imageUrl=(document.getElementById("vpIntlNodeImage")?.value||"").trim();
+      if(!id||!Number.isFinite(cost)||cost<0||!Number.isFinite(yieldAmt)||yieldAmt<0||!Number.isInteger(duration)||duration<1)return triggerToastDisplay("Enter valid node details.");
+      db.collection("international_node_configs").doc(id).set({nodeId:id,currency:"USDT",category,cost,dailyYield:yieldAmt,duration,imageUrl,isDeleted:false,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:ALLOWED_ADMIN_EMAIL},{merge:true}).then(()=>{triggerToastDisplay("USDT node plan saved.");logAdminAction("Saved USDT node plan "+id);["vpIntlNodeName","vpIntlNodeCost","vpIntlNodeYield","vpIntlNodeImage"].forEach(x=>document.getElementById(x).value="");}).catch(e=>{console.error(e);triggerToastDisplay("Could not save node plan.");});
+    };
+    window.vpIntlDeleteNode = function(id){if(!confirm("Archive this international node plan?"))return;db.collection("international_node_configs").doc(id).set({isDeleted:true,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true}).then(()=>triggerToastDisplay("Node archived."));};
+
+    </script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
   <style>
@@ -545,6 +597,7 @@
       <button id="adminTabUsers" class="auth-tab-btn" onclick="switchAdminSubView('users')"><i class="fa-solid fa-users"></i> Users</button>
       <button id="adminTabCodes" class="auth-tab-btn" onclick="switchAdminSubView('codes')"><i class="fa-solid fa-ticket"></i> Promo Codes</button>
       <button id="adminTabNodes" class="auth-tab-btn" onclick="switchAdminSubView('nodes')">Nodes</button>
+      <button id="adminTabInternational" class="auth-tab-btn" onclick="switchAdminSubView('international')" style="color:#34d399;"><i class="fa-solid fa-globe"></i> International USDT</button>
       <button id="adminTabGameControl" class="auth-tab-btn" onclick="switchAdminSubView('gameControl')"><i class="fa-solid fa-gamepad"></i> Game Controls</button>
       <button id="adminTabChat" class="auth-tab-btn" onclick="switchAdminSubView('chat')"><i class="fa-solid fa-comments"></i> Community Chat</button>
       <button id="adminTabTickets" class="auth-tab-btn" onclick="switchAdminSubView('tickets')">Tickets</button>
@@ -678,6 +731,48 @@
           </label>
         </div>
         <div id="adminExistingNodesList" style="font-size:11px; display:flex; flex-direction:column; gap:8px;">Loading nodes...</div>
+      </div>
+    </div>
+
+    <!-- Separate International USDT administration; PKR modules above remain independent. -->
+    <div id="adminInternationalSection" style="display:none;">
+      <div class="admin-module-intro"><span class="admin-eyebrow">SEPARATE WALLET OPERATIONS</span><h2>International · USDT</h2><p>Only records explicitly marked currency=USDT are shown here. Legacy records remain in the PKR modules.</p></div>
+      <div class="game-ctrl-card" style="margin-bottom:12px;">
+        <h3 style="color:#34d399;font-size:14px;">USDT Deposit Requests</h3><div id="vpIntlDeposits" style="display:flex;flex-direction:column;gap:8px;">Loading…</div>
+        <h3 style="color:#fbbf24;font-size:14px;margin-top:18px;">USDT Withdrawal Requests</h3><div id="vpIntlWithdrawals" style="display:flex;flex-direction:column;gap:8px;">Loading…</div>
+      </div>
+      <div class="game-ctrl-card" style="margin-bottom:12px;">
+        <h3 style="color:#34d399;font-size:14px;">International wallet &amp; reward settings</h3>
+        <p style="font-size:11px;color:#94a3b8;">Saved separately to system_settings/international_wallet_config. PKR settings are not changed.</p>
+        <div class="grid-2">
+          <label>Minimum bet (USDT)<input id="vpIntlMinBet" class="modal-input" type="number" min="0.01" step="0.01" value="1"></label>
+          <label>Maximum bet (USDT)<input id="vpIntlMaxBet" class="modal-input" type="number" min="0.01" step="0.01" value="500"></label>
+          <label>Minimum deposit (USDT)<input id="vpIntlMinDeposit" class="modal-input" type="number" min="0.01" step="0.01" value="10"></label>
+          <label>Minimum withdrawal (USDT)<input id="vpIntlMinWithdraw" class="modal-input" type="number" min="0.01" step="0.01" value="5"></label>
+          <label>Deposit bonus (%) — default 0<input id="vpIntlDepositBonusPct" class="modal-input" type="number" min="0" max="100" step="0.01" value="0"></label>
+          <label>Daily check-in reward (USDT)<input id="vpIntlDailyReward" class="modal-input" type="number" min="0" step="0.001" value="0.01"></label>
+          <label>Lucky spin max reward (USDT)<input id="vpIntlLuckyMax" class="modal-input" type="number" min="0" step="0.001" value="0.03"></label>
+          <label>Facebook task reward (USDT)<input id="vpIntlFacebookReward" class="modal-input" type="number" min="0" step="0.001" value="0.01"></label>
+          <label>Referral commission (%)<input id="vpIntlReferralPct" class="modal-input" type="number" min="0" max="100" step="0.01" value="0"></label>
+          <label>Weekday withdrawal tax (%)<input id="vpIntlTaxPct" class="modal-input" type="number" min="0" max="100" step="0.01" value="10"></label>
+        </div>
+        <button class="btn-primary btn-green" style="width:100%;margin-top:10px;" onclick="vpIntlSaveSettings()">Save USDT Settings</button>
+        <div id="vpIntlSettingsStatus" style="font-size:11px;color:#94a3b8;margin-top:8px;"></div>
+      </div>
+      <div class="game-ctrl-card" style="margin-bottom:12px;">
+        <h3 style="color:#34d399;font-size:14px;">International gift code</h3>
+        <div class="grid-2"><input id="vpIntlGiftCode" class="modal-input" placeholder="Code"><input id="vpIntlGiftAmount" class="modal-input" type="number" min="0.001" step="0.001" placeholder="Reward (USDT)"></div>
+        <input id="vpIntlGiftLimit" class="modal-input" type="number" min="0" value="500" placeholder="Max claims (0 = unlimited)">
+        <button class="btn-primary" onclick="vpIntlCreateGiftCode()">Create USDT Gift Code</button>
+      </div>
+      <div class="game-ctrl-card">
+        <h3 style="color:#34d399;font-size:14px;">International node plans</h3>
+        <p style="font-size:11px;color:#94a3b8;">Stored separately in international_node_configs; does not alter PKR node plans.</p>
+        <div class="grid-2"><select id="vpIntlNodeCategory" class="modal-select"><option value="normal">Normal Pods</option><option value="special">Special Rigs</option><option value="offer">Exclusive Offers</option></select><input id="vpIntlNodeName" class="modal-input" placeholder="Node name / ID"></div>
+        <div class="grid-2"><input id="vpIntlNodeCost" class="modal-input" type="number" min="0" step="0.01" placeholder="Lease cost (USDT)"><input id="vpIntlNodeYield" class="modal-input" type="number" min="0" step="0.001" placeholder="Daily yield (USDT)"></div>
+        <div class="grid-2"><input id="vpIntlNodeDuration" class="modal-input" type="number" min="1" value="30" placeholder="Duration days"><input id="vpIntlNodeImage" class="modal-input" placeholder="Image URL (optional)"></div>
+        <button class="btn-primary btn-green" onclick="vpIntlSaveNode()">Save USDT Node Plan</button>
+        <div id="vpIntlNodesList" style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">Loading…</div>
       </div>
     </div>
 
@@ -1414,6 +1509,7 @@
         users: ["adminTabUsers", "adminUsersSection"],
         codes: ["adminTabCodes", "adminCodesSection"],
         nodes: ["adminTabNodes", "adminNodesSection"],
+        international: ["adminTabInternational", "adminInternationalSection"],
         gameControl: ["adminTabGameControl", "adminGameControlSection"],
         chat: ["adminTabChat", "adminChatSection"],
         tickets: ["adminTabTickets", "adminTicketsSection"],
@@ -1429,6 +1525,7 @@
       });
       if (tab === "codes") loadAdminGiftCodesManager();
       if (tab === "nodes") renderAdminNodesManager();
+      if (tab === "international") { vpIntlLoadSettings(); vpIntlRenderQueues(); vpIntlLoadNodes(); }
     };
 
     function adminTransactionUserCard(userId, fallbackUsername) {
@@ -1617,6 +1714,7 @@
     };
 
     function renderAdminPendingDeposits() {
+      pendingAdminDeposits = pendingAdminDeposits.filter(item => String((item.data||{}).currency||"PKR").toUpperCase() !== "USDT");
       const target = document.getElementById("adminPendingDepositsTrack");
       if (!target) return;
       let html = "";
@@ -1636,6 +1734,7 @@
       target.innerHTML = html || "<p style='color:#94a3b8;'>No pending deposits.</p>";
     }
     function renderAdminPendingWithdrawals() {
+      pendingAdminWithdrawals = pendingAdminWithdrawals.filter(item => String((item.data||{}).currency||"PKR").toUpperCase() !== "USDT");
       const target = document.getElementById("adminPendingWithdrawalsTrack");
       if (!target) return;
       let html = "", pendingSum = 0;
