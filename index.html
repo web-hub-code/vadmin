@@ -1732,7 +1732,7 @@
         if (snap.empty) { target.innerHTML = '<span style="font-size:10px;color:#94a3b8;">No polls published yet.</span>'; return; }
         target.innerHTML = snap.docs.map(doc => {
           const d=doc.data()||{}, votes=d.votes||{}, total=Object.values(d.voteCounts||{}).reduce((n,v)=>n+(Number(v)||0),0);
-          const number=Number(d.pollNumber)||0, title=d.pollTitle||(number?"Poll "+number:"Community Poll");
+          const number=Number(d.pollNumber)||0, title=number?("Poll "+number+(d.pollTitle && d.pollTitle!=="Poll "+number?" · "+d.pollTitle:"")):(d.pollTitle||"Community Poll");
           return '<article style="padding:11px;border:1px solid rgba(148,163,184,.18);border-radius:12px;background:rgba(15,23,42,.45);">' +
             '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><div><b style="font-size:11px;color:#7dd3fc;">'+escapeHtml(title)+'</b><div style="font-size:11px;font-weight:700;margin-top:3px;">'+escapeHtml(d.question||"Poll")+'</div></div><span style="font-size:9px;color:'+(d.active===false?'#f87171':'#34d399')+';">'+(d.active===false?'CLOSED':'ACTIVE')+'</span></div>' +
             '<div style="font-size:10px;color:#94a3b8;margin-top:7px;">'+(d.options||[]).map((o,i)=>escapeHtml(o)+': '+(Number((d.voteCounts||{})[String(i)])||0)).join(' · ')+' · '+total+' votes</div>' +
