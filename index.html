@@ -1021,10 +1021,7 @@
             <option value="everyone">Everyone Can Chat</option>
           </select>
           <input type="text" id="adminPinnedChatInput" class="modal-input" placeholder="Pinned notice in community chat...">
-          <div style="display:flex; gap:6px; margin-top:8px;">
-            <input type="text" id="adminDirectChatMsgInput" class="modal-input" style="margin-top:0;" placeholder="Send Official Admin Chat Message...">
-            <button type="button" class="btn-primary" onclick="sendOfficialAdminChat()">Send</button>
-          </div>
+          <p style="font-size:10px;color:#94a3b8;margin-top:8px;">Official messages can be sent from the Community Chat composer below. Use Reply on a message to quote its sender.</p>
         </div>      <!-- Dedicated community chat moderation: isolated from game, wallet and payment controls. -->
       <div class="game-ctrl-card" id="adminCommunityChatManager">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -1785,7 +1782,7 @@
     window.adminChatQuoteMessage = function(id) {
       const item = adminCommunityChatCache.find(x => x.id === id);
       if (!item) return;
-      const input = document.getElementById("adminDirectChatMsgInput");
+      const input = document.getElementById("adminChatComposeText");
       if (!input) return;
       input.value = "@" + String((item.data || {}).senderName || "Member") + " ";
       input.focus(); input.scrollIntoView({behavior:"smooth",block:"center"});
@@ -2730,25 +2727,6 @@
       } catch(err) { console.error(err);triggerToastDisplay("Chat clear failed. Check Firestore permissions."); }
     };
 
-    window.sendOfficialAdminChat = function() {
-      refreshSessionActivity();
-      const inp = document.getElementById("adminDirectChatMsgInput");
-      const text = inp.value.trim();
-      if (!text) return;
-      inp.value = "";
-      db.collection("community_chat").add({
-        senderUid: auth.currentUser?.uid || "ADMIN",
-        senderName: "OFFICIAL ADMIN",
-        isAdmin: true,
-        text,
-        reactions: { "🔥": 0, "❤️": 0, "🚀": 0, "👍": 0, "😂": 0 },
-        reactedUsers: {},
-        timestamp: firebase.firestore.FieldValue.serverTimestamp()
-      }).then(() => {
-        triggerToastDisplay("Admin Chat Sent!");
-        logAdminAction(`Sent official chat: "${text}"`);
-      });
-    };
 
     window.adminReplySupportTicket = function(id) {
       refreshSessionActivity();
