@@ -1637,8 +1637,14 @@
         const isPinned = !!d.isPinned || (!!adminCommunityChatPinnedId && item.id === adminCommunityChatPinnedId) || (!!pinnedText && String(d.text || "") === pinnedText);
         const safeId = escapeHtml(item.id);
         const emojis = ["🔥","❤️","🚀","👍","😂","😍","👏","🎉"];
-        const reactionHtml = emojis.map(emoji => '<span class="admin-chat-reaction">' + emoji + ' ' + (Number(reactions[emoji]) || 0) + '</span>').join("");
-        const adminReactionHtml = emojis.filter(emoji => Number(adminReactions[emoji]) > 0).map(emoji => '<span class="admin-chat-admin-reaction">Admin ' + emoji + ' ' + Number(adminReactions[emoji]) + '</span>').join("");
+        // Show the same combined total used by the public chat, with a clear member/admin breakdown.
+        const reactionHtml = emojis.map(emoji => {
+          const memberCount = Math.max(0, Number.isSafeInteger(Number(reactions[emoji])) ? Number(reactions[emoji]) : 0);
+          const adminCount = Math.max(0, Number.isSafeInteger(Number(adminReactions[emoji])) ? Number(adminReactions[emoji]) : 0);
+          const total = memberCount + adminCount;
+          return '<span class="admin-chat-reaction" title="Members: ' + memberCount + ' · Admin added: ' + adminCount + '"> ' + emoji + ' ' + total + ' <small style="display:block;font-size:9px;opacity:.75;">Members ' + memberCount + ' · Admin ' + adminCount + '</small></span>';
+        }).join("");
+        const adminReactionHtml = "";
         const adminReactButtons = emojis.map((emoji,index) => '<div class="admin-chat-react-tool"><span>' + emoji + '</span><input type="number" min="1" step="1" value="1" inputmode="numeric" data-admin-react-amount="' + index + '" aria-label="Amount of ' + emoji + ' reactions to add"><button type="button" data-admin-react-save="' + index + '" data-message-id="' + safeId + '">Add</button></div>').join("");
         return '<article class="admin-chat-message ' + (d.isAdmin ? 'admin-post' : '') + '">' +
           '<div class="admin-chat-message-top"><div><b>' + escapeHtml(d.senderName || "Member") + '</b> ' + (d.isAdmin ? '<span class="admin-chat-role">OFFICIAL ADMIN</span>' : '<span class="admin-chat-member">MEMBER</span>') + '</div><time>' + escapeHtml(stamp) + '</time></div>' +
@@ -1662,7 +1668,7 @@
       const emoji = emojis[Number(emojiIndex)];
       const addAmount = Number(amount);
       if (!emoji || !Number.isSafeInteger(addAmount) || addAmount < 1) return triggerToastDisplay("Enter a whole number greater than 0.");
-      if (!adminCommunityChatCache.some(item => item.id === id)) return;
+      if (!id || typeof id !== "string") return triggerToastDisplay("Invalid community message.");
       const messageRef = db.collection("community_chat").doc(id);
       db.runTransaction(async transaction => {
         const snap = await transaction.get(messageRef);
