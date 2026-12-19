@@ -1683,8 +1683,14 @@
         logAdminAction("Added " + addAmount + " admin " + emoji + " reactions to community message " + id);
         triggerToastDisplay(addAmount + " " + emoji + " reactions added.");
       }).catch(err => {
-        console.error("Admin chat reaction:",err);
-        triggerToastDisplay(err.message === "MESSAGE_NOT_FOUND" ? "Message no longer exists." : "Unable to save admin reactions.");
+        console.error("Admin chat reaction:", err);
+        if (err && err.message === "MESSAGE_NOT_FOUND") {
+          triggerToastDisplay("Message no longer exists. Refresh the chat.");
+          return;
+        }
+        const errorCode = String(err && err.code || "unknown").slice(0, 80);
+        const errorMessage = String(err && err.message || "No error details returned").replace(/[<>]/g, "").slice(0, 140);
+        triggerToastDisplay("Reaction save failed (" + errorCode + "): " + errorMessage);
       });
     };
 
