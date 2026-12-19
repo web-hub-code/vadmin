@@ -1051,6 +1051,7 @@
         </section>
         <section id="adminChatComposer" style="margin:14px 0;padding:13px;border:1px solid rgba(16,185,129,.22);border-radius:14px;background:rgba(16,185,129,.045);">
           <b style="font-size:12px;color:#6ee7b7;"><i class="fa-solid fa-paper-plane"></i> ADMIN CHAT COMPOSER</b>
+          <div id="adminChatReplyPreview" class="vp-chat-reply-preview" style="display:none;"><span id="adminChatReplyPreviewText"></span><button type="button" onclick="adminChatCancelReply()" aria-label="Cancel reply">×</button></div>
           <textarea id="adminChatComposeText" class="modal-input" rows="3" maxlength="2000" placeholder="Write a message for all community members..." style="margin-top:9px;min-height:76px;resize:vertical;"></textarea>
           <label for="adminChatComposeImage" class="btn-primary" style="display:inline-flex;align-items:center;gap:8px;margin-top:9px;padding:9px 12px;cursor:pointer;"><i class="fa-solid fa-image"></i> Choose Image from Phone</label>
           <input id="adminChatComposeImage" type="file" accept="image/*" onchange="adminPreviewCommunityImage(this)" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;">
@@ -1182,6 +1183,7 @@
     let streamsInitialized = false;
     let unsubscribers = [];
     let adminCommunityChatCache = [];
+    let activeAdminChatReply = null;
     let adminCommunityChatPinnedText = "";
     let adminCommunityChatPinnedId = "";
     let adminCommunityChatUnsubscribe = null;
@@ -1634,12 +1636,13 @@
         const d = item.data || {}, reactions = d.reactions || {}, adminReactions = d.adminReactions || {}, stamp = adminTransactionDate(d.timestamp);
         const isPinned = !!d.isPinned || (!!adminCommunityChatPinnedId && item.id === adminCommunityChatPinnedId) || (!!pinnedText && String(d.text || "") === pinnedText);
         const safeId = escapeHtml(item.id);
-        const emojis = ["🔥","❤️","🚀","👍","😂"];
+        const emojis = ["🔥","❤️","🚀","👍","😂","😍","👏","🎉"];
         const reactionHtml = emojis.map(emoji => '<span class="admin-chat-reaction">' + emoji + ' ' + (Number(reactions[emoji]) || 0) + '</span>').join("");
         const adminReactionHtml = emojis.filter(emoji => Number(adminReactions[emoji]) > 0).map(emoji => '<span class="admin-chat-admin-reaction">Admin ' + emoji + ' ' + Number(adminReactions[emoji]) + '</span>').join("");
         const adminReactButtons = emojis.map((emoji,index) => '<div class="admin-chat-react-tool"><span>' + emoji + '</span><input type="number" min="1" step="1" value="1" inputmode="numeric" data-admin-react-amount="' + index + '" aria-label="Amount of ' + emoji + ' reactions to add"><button type="button" data-admin-react-save="' + index + '" data-message-id="' + safeId + '">Add</button></div>').join("");
         return '<article class="admin-chat-message ' + (d.isAdmin ? 'admin-post' : '') + '">' +
           '<div class="admin-chat-message-top"><div><b>' + escapeHtml(d.senderName || "Member") + '</b> ' + (d.isAdmin ? '<span class="admin-chat-role">OFFICIAL ADMIN</span>' : '<span class="admin-chat-member">MEMBER</span>') + '</div><time>' + escapeHtml(stamp) + '</time></div>' +
+          (d.replyTo ? '<div class="vp-chat-reply-quote"><b>↪ ' + escapeHtml(d.replyTo.senderName || "Member") + '</b><span>' + escapeHtml(d.replyTo.text || "Message") + '</span></div>' : '') +
           (d.text ? '<p class="admin-chat-message-text">' + escapeHtml(d.text) + '</p>' : '') +
           (d.imageDataUrl && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(d.imageDataUrl)) ? '<img src="' + escapeHtml(d.imageDataUrl) + '" alt="Community image" loading="lazy" style="display:block;max-width:100%;max-height:320px;object-fit:contain;border-radius:12px;margin:10px 0;">' : (d.imageUrl ? '<a href="' + escapeHtml(d.imageUrl) + '" target="_blank" rel="noopener noreferrer"><img src="' + escapeHtml(d.imageUrl) + '" alt="Community image" loading="lazy" style="display:block;max-width:100%;max-height:320px;object-fit:contain;border-radius:12px;margin:10px 0;"></a>' : '')) +
           '<div class="admin-chat-reactions-row">' + reactionHtml + '</div>' +
@@ -1655,7 +1658,7 @@
     window.adminChatAddReaction = function(id, emojiIndex, amount) {
       refreshSessionActivity();
       if (!auth.currentUser) return triggerToastDisplay("Admin session required.");
-      const emojis = ["🔥","❤️","🚀","👍","😂"];
+      const emojis = ["🔥","❤️","🚀","👍","😂","😍","👏","🎉"];
       const emoji = emojis[Number(emojiIndex)];
       const addAmount = Number(amount);
       if (!emoji || !Number.isSafeInteger(addAmount) || addAmount < 1) return triggerToastDisplay("Enter a whole number greater than 0.");
@@ -1782,10 +1785,19 @@
     window.adminChatQuoteMessage = function(id) {
       const item = adminCommunityChatCache.find(x => x.id === id);
       if (!item) return;
+      const d = item.data || {};
+      activeAdminChatReply = {id:item.id,senderName:String(d.senderName || "Member").slice(0,80),text:String(d.text || (d.imageDataUrl || d.imageUrl ? "Image" : "Message")).slice(0,180)};
+      const preview = document.getElementById("adminChatReplyPreview");
+      const label = document.getElementById("adminChatReplyPreviewText");
+      if (preview) preview.style.display = "flex";
+      if (label) label.textContent = "Replying to " + activeAdminChatReply.senderName + ": " + activeAdminChatReply.text;
       const input = document.getElementById("adminChatComposeText");
-      if (!input) return;
-      input.value = "@" + String((item.data || {}).senderName || "Member") + " ";
-      input.focus(); input.scrollIntoView({behavior:"smooth",block:"center"});
+      if (input) { input.focus(); input.scrollIntoView({behavior:"smooth",block:"center"}); }
+    };
+    window.adminChatCancelReply = function() {
+      activeAdminChatReply = null;
+      const preview = document.getElementById("adminChatReplyPreview");
+      if (preview) preview.style.display = "none";
     };
 
     window.adminChatCopyMessage = async function(id) {
@@ -2685,6 +2697,7 @@
       refreshSessionActivity();
       if (!auth.currentUser) return triggerToastDisplay("Admin session required.");
       const text = String(document.getElementById("adminChatComposeText")?.value || "").trim();
+      const replyTo = activeAdminChatReply ? {...activeAdminChatReply} : null;
       const file = document.getElementById("adminChatComposeImage")?.files?.[0] || null;
       if (!text && !file) return triggerToastDisplay("Write a message or choose an image.");
       if (text.length > 2000) return triggerToastDisplay("Message is too long.");
@@ -2693,8 +2706,8 @@
       if(sendButton){sendButton.disabled=true;sendButton.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Preparing...';}
       try {
         const imageDataUrl=file?await adminCompressCommunityImage(file):"";
-        await db.collection("community_chat").add({senderUid:auth.currentUser.uid,senderName:"OFFICIAL ADMIN",isAdmin:true,text,...(imageDataUrl?{imageDataUrl}:{}),reactions:{"🔥":0,"❤️":0,"🚀":0,"👍":0,"😂":0},reactedUsers:{},timestamp:firebase.firestore.FieldValue.serverTimestamp()});
-        document.getElementById("adminChatComposeText").value="";window.adminRemoveCommunityImage();
+        await db.collection("community_chat").add({senderUid:auth.currentUser.uid,senderName:"OFFICIAL ADMIN",isAdmin:true,text,...(replyTo?{replyTo}:{}),...(imageDataUrl?{imageDataUrl}:{}),reactions:{"🔥":0,"❤️":0,"🚀":0,"👍":0,"😂":0},reactedUsers:{},timestamp:firebase.firestore.FieldValue.serverTimestamp()});
+        document.getElementById("adminChatComposeText").value="";window.adminChatCancelReply();window.adminRemoveCommunityImage();
         triggerToastDisplay("Admin post sent to Community Chat.");
         logAdminAction("Sent official community chat post"+(imageDataUrl?" with compressed Base64 image":""));
       } catch(err) {console.error("Admin community message:",err);triggerToastDisplay("Unable to send post. Check Firestore permissions and image size.");}
@@ -2903,5 +2916,7 @@
 })();
 </script>
 
+<style id="vp-modern-admin-chat-v1">#adminCommunityChatManager{border-radius:22px!important;padding:clamp(14px,2vw,22px)!important;background:linear-gradient(145deg,rgba(10,27,48,.98),rgba(5,15,29,.98))!important;border:1px solid rgba(96,165,250,.22)!important}#adminCommunityChatFeed{gap:12px!important;max-height:68vh!important;min-height:280px;padding:8px!important}#adminCommunityChatFeed .admin-chat-message{padding:14px!important;border-radius:18px!important;background:linear-gradient(145deg,rgba(21,40,64,.92),rgba(12,26,45,.94))!important;box-shadow:0 8px 24px rgba(0,0,0,.14)}#adminCommunityChatFeed .admin-chat-actions button{border-radius:999px!important;padding:8px 12px!important}#adminCommunityPollTools{border-radius:20px!important;padding:16px!important;background:linear-gradient(145deg,rgba(14,165,233,.10),rgba(15,23,42,.4))!important}#adminCommunityPollFeed article{padding:14px!important;border-radius:16px!important;background:rgba(15,31,52,.82)!important;border:1px solid rgba(96,165,250,.2)!important}.vp-chat-reply-quote{display:grid;gap:3px;margin:8px 0;padding:9px 11px;border-left:3px solid #38bdf8;border-radius:9px;background:rgba(56,189,248,.08);font-size:10px}.vp-chat-reply-quote span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#94a3b8}.vp-chat-reply-preview{align-items:center;justify-content:space-between;gap:12px;margin-top:8px;padding:10px 12px;border:1px solid rgba(56,189,248,.28);border-radius:12px;background:rgba(14,165,233,.09);color:#bae6fd;font-size:11px}.vp-chat-reply-preview span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vp-chat-reply-preview button{border:0;background:transparent;color:#fff;font-size:20px;cursor:pointer}</style>
 </body>
 </html>
+
