@@ -1636,7 +1636,7 @@
         const d = item.data || {}, reactions = d.reactions || {}, adminReactions = d.adminReactions || {}, stamp = adminTransactionDate(d.timestamp);
         const isPinned = !!d.isPinned || (!!adminCommunityChatPinnedId && item.id === adminCommunityChatPinnedId) || (!!pinnedText && String(d.text || "") === pinnedText);
         const safeId = escapeHtml(item.id);
-        const emojis = ["🔥","❤️","🚀","👍","😂"];
+        const emojis = ["🔥","❤️","🚀","👍","😂","😍","👏","🎉"];
         const reactionHtml = emojis.map(emoji => '<span class="admin-chat-reaction">' + emoji + ' ' + (Number(reactions[emoji]) || 0) + '</span>').join("");
         const adminReactionHtml = emojis.filter(emoji => Number(adminReactions[emoji]) > 0).map(emoji => '<span class="admin-chat-admin-reaction">Admin ' + emoji + ' ' + Number(adminReactions[emoji]) + '</span>').join("");
         const adminReactButtons = emojis.map((emoji,index) => '<div class="admin-chat-react-tool"><span>' + emoji + '</span><input type="number" min="1" step="1" value="1" inputmode="numeric" data-admin-react-amount="' + index + '" aria-label="Amount of ' + emoji + ' reactions to add"><button type="button" data-admin-react-save="' + index + '" data-message-id="' + safeId + '">Add</button></div>').join("");
@@ -1658,7 +1658,7 @@
     window.adminChatAddReaction = function(id, emojiIndex, amount) {
       refreshSessionActivity();
       if (!auth.currentUser) return triggerToastDisplay("Admin session required.");
-      const emojis = ["🔥","❤️","🚀","👍","😂"];
+      const emojis = ["🔥","❤️","🚀","👍","😂","😍","👏","🎉"];
       const emoji = emojis[Number(emojiIndex)];
       const addAmount = Number(amount);
       if (!emoji || !Number.isSafeInteger(addAmount) || addAmount < 1) return triggerToastDisplay("Enter a whole number greater than 0.");
