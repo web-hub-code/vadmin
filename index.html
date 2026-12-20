@@ -973,21 +973,12 @@
           </div>
           <span id="badge_headTails" class="vp-sticky-badge vp-mode-auto">PERSISTENT: AUTO</span>
         </div>
-        <div class="sticky-3-btns">
-          <button type="button" id="btn_headTails_LOSE" class="sticky-btn" onclick="setPerGamePersistentMode('headTails', 'LOSE')">FORCE LOSE (Sticky)</button>
-          <button type="button" id="btn_headTails_WIN" class="sticky-btn" onclick="setPerGamePersistentMode('headTails', 'WIN')">FORCE WIN (Sticky)</button>
-          <button type="button" id="btn_headTails_AUTO" class="sticky-btn active-auto" onclick="setPerGamePersistentMode('headTails', 'AUTO')">AUTO BALANCED</button>
+        <div style="margin-top:8px;padding:10px;border:1px solid rgba(56,189,248,.22);border-radius:10px;background:rgba(56,189,248,.06);font-size:11px;line-height:1.55;color:#cbd5e1;">
+          Head &amp; Tails uses an independent fair 50/50 coin toss. Admin can enable or pause the game here; the toss result cannot be forced by player bets or Admin settings.
         </div>
-        <div style="margin-top:8px;">
-          <label style="font-size:10px; color:#94a3b8;">Coin Side Rule:</label>
-          <select id="adminHtForceSide" class="modal-select">
-            <option value="AUTO">Follow Sticky Mode / Auto</option>
-            <option value="ANTI_USER_BET">Sticky Opposite of User Pick</option>
-            <option value="FAVOR_USER_BET">Sticky Match User Pick</option>
-            <option value="head">Sticky HEAD</option>
-            <option value="tail">Sticky TAILS</option>
-          </select>
-        </div>
+        <select id="adminHtForceSide" class="modal-select" style="display:none;" aria-hidden="true">
+          <option value="AUTO" selected>AUTO</option>
+        </select>
       </div>
 
       <!-- Global Tax, Crowd, Maintenance & Community Chat -->
@@ -1542,11 +1533,12 @@
       } else if (gameKey === "moneyComing") {
         document.getElementById("adminMcForceMode").value = m === "LOSE" ? "BUST_0X" : (m === "WIN" ? "WIN_BOOST" : "AUTO");
       } else if (gameKey === "headTails") {
-        const htSel = document.getElementById("adminHtForceSide");
-        const manualHt = ["head", "tail"];
-        if (!manualHt.includes(htSel.value) || m === "AUTO") {
-          htSel.value = m === "LOSE" ? "ANTI_USER_BET" : (m === "WIN" ? "FAVOR_USER_BET" : "AUTO");
-        }
+        // Head & Tails is always a fair coin toss; only availability is Admin-controlled.
+        perGameStickyModes.headTails = "AUTO";
+        document.getElementById("adminHtForceSide").value = "AUTO";
+        syncPerGameStickyBadgesUI();
+        triggerToastDisplay("Head & Tails outcomes stay fair; use Enabled to pause or resume the game.");
+        return;
       }
 
       saveAllUpgradedAdminControls(true);
@@ -2020,7 +2012,7 @@
           if (!doc.exists) { syncPerGameStickyBadgesUI(); return; }
           const d = doc.data();
           if (d.perGameModes && typeof d.perGameModes === "object") {
-            perGameStickyModes = { ...perGameStickyModes, ...d.perGameModes };
+            perGameStickyModes = { ...perGameStickyModes, ...d.perGameModes, headTails: "AUTO" };
           }
           if (d.aviatorDifficulty) document.getElementById("adminAviatorDifficulty").value = d.aviatorDifficulty;
           if (d.maxCrashCap) document.getElementById("adminMaxCrashCapInput").value = d.maxCrashCap;
@@ -2653,13 +2645,13 @@
       const minesModeVal = document.getElementById("adminMinesModeSelect").value;
 
       const payload = {
-        perGameModes: { ...perGameStickyModes },
+        perGameModes: { ...perGameStickyModes, headTails: "AUTO" },
         aviatorDifficulty: document.getElementById("adminAviatorDifficulty").value,
         maxCrashCap: parseFloat(document.getElementById("adminMaxCrashCapInput").value) || 500,
         forceDtWinner: document.getElementById("adminForceDtWinner").value,
         forceAbWinner: document.getElementById("adminForceAbWinner").value,
         mcForceMode: document.getElementById("adminMcForceMode").value,
-        htForceSide: document.getElementById("adminHtForceSide").value,
+        htForceSide: "AUTO",
         minesMode: minesModeVal,
         dtPlayerWinPct: parseFloat(document.getElementById("adminDtWinRateInput").value) || 45,
         abPlayerWinPct: parseFloat(document.getElementById("adminAbWinRateInput").value) || 46,
