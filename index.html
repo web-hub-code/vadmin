@@ -1087,6 +1087,7 @@
     </div>
 
 <div id="adminIntlSection" style="display:none;"><h2>International USDT Settings</h2><p style="font-size:11px;color:#94a3b8;">Separate from legacy PKR controls. USDT deposits receive no automatic PKR first/repeat deposit bonus.</p>
+<div class="game-ctrl-card"><h5>Wallet Currency Conversion</h5><p style="font-size:11px;color:#94a3b8;">Default uses the live CoinGecko USDT/PKR market quote when a user changes between PKR and USDT. Set a manual rate to override it for all future conversions.</p><div id="walletFxMarketStatus" style="font-size:12px;margin:8px 0;">Loading live market rate…</div><input id="walletFxManualRate" class="modal-input" type="number" min="0.000001" step="0.01" placeholder="Manual PKR per 1 USDT"><button type="button" class="btn-primary btn-green" onclick="saveWalletFxManualRate()" style="width:100%;margin-top:8px;">Save Manual Conversion Rate</button><button type="button" class="btn-primary" onclick="useWalletFxMarketRate()" style="width:100%;margin-top:7px;">Use Live Market Rate (Clear Override)</button></div>
 <div class="game-ctrl-card"><h5>USDT Limits</h5><div class="grid-2">
 <input id="intlMinBet" class="modal-input" type="number" value="1" placeholder="Minimum bet USDT">
 <input id="intlMaxBet" class="modal-input" type="number" value="500" placeholder="Maximum bet USDT">
@@ -2078,7 +2079,41 @@
       );
     }
 
+    window.loadWalletFxRateSettings = async function() {
+      const status=document.getElementById("walletFxMarketStatus"),input=document.getElementById("walletFxManualRate");
+      try{
+        const snap=await db.collection("system_settings").doc("wallet_currency_config").get(),d=snap.exists?snap.data()||{}:{};
+        if(d.conversionRateMode==="manual"&&Number(d.conversionRatePKRPerUSDT)>0){
+          if(input)input.value=Number(d.conversionRatePKRPerUSDT);
+          if(status)status.textContent="Manual rate active: 1 USDT = PKR "+Number(d.conversionRatePKRPerUSDT).toFixed(4);
+        }else{
+          if(input)input.value="";
+          const res=await fetch("https://api.coingecko.com/api/v3/simple/price?ids=tether&vs_currencies=pkr",{cache:"no-store"});
+          if(!res.ok)throw new Error("Live quote unavailable");
+          const data=await res.json(),rate=Number(data?.tether?.pkr);
+          if(!Number.isFinite(rate)||rate<=0)throw new Error("Invalid market quote");
+          if(status)status.textContent="Live market rate: 1 USDT = PKR "+rate.toFixed(4)+" (CoinGecko). No manual override active.";
+        }
+      }catch(e){if(status)status.textContent="Could not load live rate. You can still enter a manual rate.";console.warn("Wallet FX rate load:",e);}
+    };
+    window.saveWalletFxManualRate=function(){
+      refreshSessionActivity();
+      const rate=Number(document.getElementById("walletFxManualRate")?.value);
+      if(!Number.isFinite(rate)||rate<=0)return triggerToastDisplay("Enter a valid PKR value per 1 USDT.");
+      if(!confirm("Set 1 USDT = PKR "+rate.toFixed(4)+" for all future wallet conversions?"))return;
+      db.collection("system_settings").doc("wallet_currency_config").set({conversionRateMode:"manual",conversionRatePKRPerUSDT:rate,conversionRateUpdatedAt:firebase.firestore.FieldValue.serverTimestamp(),conversionRateUpdatedBy:auth.currentUser?.uid||""},{merge:true})
+       .then(()=>{triggerToastDisplay("Manual wallet conversion rate saved.");logAdminAction("Updated manual USDT/PKR wallet conversion rate: "+rate);loadWalletFxRateSettings();})
+       .catch(e=>{console.error(e);triggerToastDisplay("Could not save conversion rate.");});
+    };
+    window.useWalletFxMarketRate=function(){
+      refreshSessionActivity();
+      if(!confirm("Clear the manual override? Future wallet conversions will use the live CoinGecko market rate."))return;
+      db.collection("system_settings").doc("wallet_currency_config").set({conversionRateMode:"market",conversionRatePKRPerUSDT:firebase.firestore.FieldValue.delete(),conversionRateUpdatedAt:firebase.firestore.FieldValue.serverTimestamp(),conversionRateUpdatedBy:auth.currentUser?.uid||""},{merge:true})
+       .then(()=>{triggerToastDisplay("Live market rate is now active.");logAdminAction("Restored live market rate for wallet conversions.");loadWalletFxRateSettings();})
+       .catch(e=>{console.error(e);triggerToastDisplay("Could not update conversion mode.");});
+    };
     window.loadInternationalAdminSettings = function() {
+      loadWalletFxRateSettings();
       db.collection("system_settings").doc("wallet_currency_config").get().then(doc => {
         const c=doc.exists?doc.data()||{}:{},u=c.USDT||{};
         document.getElementById("intlMinBet").value=u.minBet??1; document.getElementById("intlMaxBet").value=u.maxBet??500;
