@@ -973,9 +973,16 @@
           </div>
           <span id="badge_headTails" class="vp-sticky-badge vp-mode-auto">PERSISTENT: AUTO</span>
         </div>
-        <div style="margin-top:8px;padding:10px;border:1px solid rgba(56,189,248,.22);border-radius:10px;background:rgba(56,189,248,.06);font-size:11px;line-height:1.55;color:#cbd5e1;">
-          Head &amp; Tails uses an independent fair 50/50 coin toss. Admin can enable or pause the game here; the toss result cannot be forced by player bets or Admin settings.
+        <div class="sticky-3-btns" style="margin-top:8px;">
+          <button type="button" id="btn_headTails_LOSE" class="sticky-btn" onclick="setPerGamePersistentMode('headTails', 'LOSE')">LOSS MODE · 1.90x</button>
+          <button type="button" id="btn_headTails_WIN" class="sticky-btn" onclick="setPerGamePersistentMode('headTails', 'WIN')">WIN MODE · 2.00x</button>
+          <button type="button" id="btn_headTails_AUTO" class="sticky-btn active-auto" onclick="setPerGamePersistentMode('headTails', 'AUTO')">AUTO MODE · 1.95x</button>
         </div>
+        <div style="margin-top:9px;padding:10px;border:1px solid rgba(56,189,248,.22);border-radius:10px;background:rgba(56,189,248,.06);font-size:11px;line-height:1.55;color:#cbd5e1;">
+          Mode controls the clearly displayed payout multiplier only. The coin remains a fair, independent 50/50 toss in every mode.
+        </div>
+        <label for="adminHtPayoutMultiplier" style="display:block;margin-top:9px;font-size:10px;color:#94a3b8;">Head &amp; Tails payout multiplier (1.50x–2.00x)</label>
+        <input type="number" id="adminHtPayoutMultiplier" class="modal-input" value="1.95" min="1.50" max="2.00" step="0.01">
         <select id="adminHtForceSide" class="modal-select" style="display:none;" aria-hidden="true">
           <option value="AUTO" selected>AUTO</option>
         </select>
@@ -1533,11 +1540,13 @@
       } else if (gameKey === "moneyComing") {
         document.getElementById("adminMcForceMode").value = m === "LOSE" ? "BUST_0X" : (m === "WIN" ? "WIN_BOOST" : "AUTO");
       } else if (gameKey === "headTails") {
-        // Head & Tails is always a fair coin toss; only availability is Admin-controlled.
-        perGameStickyModes.headTails = "AUTO";
+        const payoutByMode = { WIN: 2.00, AUTO: 1.95, LOSE: 1.90 };
+        perGameStickyModes.headTails = m;
+        document.getElementById("adminHtPayoutMultiplier").value = payoutByMode[m];
         document.getElementById("adminHtForceSide").value = "AUTO";
         syncPerGameStickyBadgesUI();
-        triggerToastDisplay("Head & Tails outcomes stay fair; use Enabled to pause or resume the game.");
+        saveAllUpgradedAdminControls(true);
+        triggerToastDisplay("Head & Tails " + m + " mode saved. Toss remains fair 50/50.");
         return;
       }
 
@@ -2012,7 +2021,7 @@
           if (!doc.exists) { syncPerGameStickyBadgesUI(); return; }
           const d = doc.data();
           if (d.perGameModes && typeof d.perGameModes === "object") {
-            perGameStickyModes = { ...perGameStickyModes, ...d.perGameModes, headTails: "AUTO" };
+            perGameStickyModes = { ...perGameStickyModes, ...d.perGameModes, headTails: ["WIN", "LOSE", "AUTO"].includes(String(d.perGameModes.headTails || "AUTO").toUpperCase()) ? String(d.perGameModes.headTails || "AUTO").toUpperCase() : "AUTO" };
           }
           if (d.aviatorDifficulty) document.getElementById("adminAviatorDifficulty").value = d.aviatorDifficulty;
           if (d.maxCrashCap) document.getElementById("adminMaxCrashCapInput").value = d.maxCrashCap;
@@ -2020,6 +2029,7 @@
           if (d.forceAbWinner) document.getElementById("adminForceAbWinner").value = d.forceAbWinner;
           if (d.mcForceMode) document.getElementById("adminMcForceMode").value = d.mcForceMode;
           if (d.htForceSide) document.getElementById("adminHtForceSide").value = d.htForceSide;
+          if (d.headTailsPayoutMultiplier !== undefined) document.getElementById("adminHtPayoutMultiplier").value = Math.min(2, Math.max(1.5, Number(d.headTailsPayoutMultiplier) || 1.95));
           if (d.minesMode) document.getElementById("adminMinesModeSelect").value = d.minesMode;
           if (d.dtPlayerWinPct !== undefined) document.getElementById("adminDtWinRateInput").value = d.dtPlayerWinPct;
           if (d.abPlayerWinPct !== undefined) document.getElementById("adminAbWinRateInput").value = d.abPlayerWinPct;
@@ -2643,15 +2653,18 @@
       const forcedCrashRaw = parseFloat(document.getElementById("adminForceCrashInput").value);
       const hasExplicitCrash = !isNaN(forcedCrashRaw) && forcedCrashRaw >= 1;
       const minesModeVal = document.getElementById("adminMinesModeSelect").value;
+      const htMultiplierInput = document.getElementById("adminHtPayoutMultiplier");
+      if (htMultiplierInput) htMultiplierInput.value = Math.min(2, Math.max(1.5, Number(htMultiplierInput.value) || 1.95));
 
       const payload = {
-        perGameModes: { ...perGameStickyModes, headTails: "AUTO" },
+        perGameModes: { ...perGameStickyModes, headTails: ["WIN", "LOSE", "AUTO"].includes(perGameStickyModes.headTails) ? perGameStickyModes.headTails : "AUTO" },
         aviatorDifficulty: document.getElementById("adminAviatorDifficulty").value,
         maxCrashCap: parseFloat(document.getElementById("adminMaxCrashCapInput").value) || 500,
         forceDtWinner: document.getElementById("adminForceDtWinner").value,
         forceAbWinner: document.getElementById("adminForceAbWinner").value,
         mcForceMode: document.getElementById("adminMcForceMode").value,
         htForceSide: "AUTO",
+        headTailsPayoutMultiplier: Math.min(2, Math.max(1.5, Number(document.getElementById("adminHtPayoutMultiplier").value) || 1.95)),
         minesMode: minesModeVal,
         dtPlayerWinPct: parseFloat(document.getElementById("adminDtWinRateInput").value) || 45,
         abPlayerWinPct: parseFloat(document.getElementById("adminAbWinRateInput").value) || 46,
